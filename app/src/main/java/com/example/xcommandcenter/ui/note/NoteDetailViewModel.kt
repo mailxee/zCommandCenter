@@ -94,7 +94,15 @@ class NoteDetailViewModel(
      * Saves the note as it stands, then turns it into an idea of [kind] (see [IdeaRepository.fromNote]):
      * its links, tags and reminders go with it, and the note is deleted.
      */
-    fun turnIntoIdea(kind: IdeaKind) {
+    /** What turning into an idea made, said once the idea opens. */
+    var turnedMessage: String? = null
+        private set
+
+    /**
+     * Saves the note, then makes it an idea of [kind] (§2.82): with [listAsIdeas] its list's
+     * items, and with [textListsAsIdeas] the lists in its text, become ideas under it.
+     */
+    fun turnIntoIdea(kind: IdeaKind, listAsIdeas: Boolean = false, textListsAsIdeas: Boolean = false) {
         val items = list.filter { it.text.isNotBlank() }
         if (note.title.isBlank() && note.body.isBlank() && items.isEmpty()) {
             message = "Write something first"
@@ -106,7 +114,14 @@ class NoteDetailViewModel(
             val noteId = repository.save(toSave, listItems)
             reminderRepository.replace(ItemRef(ItemType.NOTE, noteId), reminders)
             markClean()
-            ideas.fromNote(noteId, kind)?.let { turnedInto = ItemRef(ItemType.IDEA, it) }
+            ideas.fromNote(noteId, kind, listAsIdeas, textListsAsIdeas)?.let { made ->
+                turnedMessage = when (made.under) {
+                    0 -> "Turned into an idea"
+                    1 -> "Turned into an idea with 1 idea under it"
+                    else -> "Turned into an idea with ${made.under} ideas under it"
+                }
+                turnedInto = ItemRef(ItemType.IDEA, made.id)
+            }
         }
     }
 }

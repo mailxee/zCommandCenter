@@ -73,7 +73,7 @@ class AppContainer(context: Context) {
     val quoteRepository = QuoteRepository(database.quoteDao(), reminderRepository)
     val blockRepository = BlockRepository(database.blockDao(), reminderRepository)
     val personRepository = PersonRepository(database.personDao(), reminderRepository)
-    val ideaRepository = IdeaRepository(database.ideaDao(), noteRepository, reminderRepository)
+    val ideaRepository = IdeaRepository(database.ideaDao(), noteRepository, reminderRepository, database)
     val glossaryRepository = GlossaryRepository(database.glossaryDao())
     val itemCardSource = ItemCardSource(
         taskRepository, habitRepository, planRepository, noteRepository, bookRepository, quoteRepository,

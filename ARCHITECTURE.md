@@ -1014,7 +1014,7 @@ default tab order, so an existing order gets it at the end.
   deletes the note (`IdeaRepository.fromNote`). The title (or the note's first line) becomes the
   idea; the rest of the text and the list become the explanation. Links are made again from the
   idea (pairs are stored in order, `LinkEntity.between`), tags and reminders move, priority stays.
-  A dialog confirms first, as there is no undo.
+  A dialog confirms first, as there is no undo. (Since §2.82 its lists can become ideas under it.)
 - **Links:** in Do mode an idea is an end point of link mode's network, like a note; in Think mode
   networks run through ideas (§2.61).
 - **Backup:** an optional Ideas sheet (Idea, Kind, Explanation, Parent ID, …); parents are
@@ -1580,6 +1580,24 @@ tasks, plans and habits link to visions, principles and ideas.
   draws each page with the same `drawPage` onto pictures (saved to build/map-shots when that folder
   exists).
 
+### 2.82 A note's lists become ideas under it
+
+- **Turn into idea** now asks, beside the kind, "Make the list's items ideas under it" (when the note
+  has a list) and "Make the lists in the text ideas under it" (when its text has list lines), both
+  ticked by default. Unticked, it does what it did: the list becomes the idea's list and the text
+  stays whole. A toast says how many ideas went under it as the idea's page opens.
+- **Lists in text** (`domain/TextOutline.kt`): a line starting with a bullet (`-`, `*`, `•`, `–`,
+  `+`, a `[ ]` or `[x]` box after it dropped), a number with a dot or bracket (`1.`, `2)`), a number
+  in parts (`1.2`) or a letter (`a)`, `b.`) is a point. Points nest by indent (a tab counts four
+  spaces), and unindented numbers in parts nest by their parts, half a step each. A line indented
+  past a point's bullet straight after it continues the point; a blank line keeps the list going;
+  other text ends it and stays in the explanation. "2026 was good" isn't a point.
+- **`IdeaRepository.fromNote`** does it all in one Room transaction (`withTransaction`; the
+  repository is given the database): the idea, then the text's points in order, then the list's items,
+  each an Idea under the new idea (or under its point), named as an outline's points are
+  (`WordOutline.split`: a `**bold**` start, the text before a ":", or the first sentence). The
+  note's links, tags and reminders move to the main idea, and the note is deleted.
+
 ## 3. Walkthrough: marking a habit done from the Habits tab
 
 The user taps the **"Done today"** check button on *Read 20 pages*.
@@ -1795,6 +1813,7 @@ ten `mipmap-*dpi/ic_launcher*.webp` images (replaced by the logo, §2.14).
 | `domain/ThinkRoute.kt`, `domain/ThinkAnalysis.kt` | Think mode's route and checks (§2.62). |
 | `data/backup/IdeaNetwork.kt`, `ui/idea/IdeaPlacePicker.kt` | A network of ideas to and from a file, and the picker of where it goes (§2.78). |
 | `data/backup/WordOutline.kt`, `data/backup/IdeaImportPreview.kt`, `ui/idea/IdeaImportPreviewDialog.kt` | Ideas from a Word outline, and the preview shown before any import of ideas (§2.80). |
+| `domain/TextOutline.kt` | Lists typed into text, for turning a note's lists into ideas (§2.82). |
 | `ui/links/MapPdf.kt`, `ui/links/MapPdfButton.kt` | The map as a vector PDF, on one page or across pages, and its Save as PDF dialog (§2.81). |
 | `data/db/GoalsToVisions.kt`, `data/backup/LegacyGoals.kt` | Goals become visions: the version 16 upgrade, and older workbooks on import (§2.77). |
 | `domain/AppMode.kt`, `data/prefs/ModeRepository.kt` | Do and Think: the mode, each tab's mode, what each mode's networks run through (§2.61). |

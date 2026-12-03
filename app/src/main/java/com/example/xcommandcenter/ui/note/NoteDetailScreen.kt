@@ -1,5 +1,16 @@
 package com.example.xcommandcenter.ui.note
 
+import android.widget.Toast
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Checkbox
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import com.example.xcommandcenter.domain.TextOutline
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -50,7 +61,16 @@ fun NoteDetailScreen(
     val id by viewModel.itemId.collectAsStateWithLifecycle()
     val note = viewModel.note
     var choosingKind by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(viewModel.turnedInto) { viewModel.turnedInto?.let(onTurnedIntoIdea) }
+    var listAsIdeas by rememberSaveable { mutableStateOf(true) }
+    var textListsAsIdeas by rememberSaveable { mutableStateOf(true) }
+    val context = LocalContext.current
+    LaunchedEffect(viewModel.turnedInto) {
+        viewModel.turnedInto?.let { idea ->
+            // A toast, as the idea's page replaces this one.
+            viewModel.turnedMessage?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+            onTurnedIntoIdea(idea)
+        }
+    }
 
     DetailScaffold(
         title = if (id == 0L) "New note" else "Note",
@@ -98,12 +118,23 @@ fun NoteDetailScreen(
             onDismissRequest = { choosingKind = false },
             title = { Text("Turn into idea") },
             text = {
-                Column {
+                // Lists can become ideas under the new idea (§2.82); asked only for lists the note has.
+                val hasList = viewModel.list.any { it.text.isNotBlank() }
+                val hasTextLists = TextOutline.hasPoints(note.body)
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text(
-                        "The note becomes an idea on the Ideas tab, taking its links, tags and reminders with it. Its text becomes the explanation and its list the idea's list.",
+                        "The note becomes an idea on the Ideas tab, taking its links, tags and reminders with it. Its text becomes the explanation." +
+                            if (hasList && !listAsIdeas) " Its list becomes the idea's list." else "",
                         style = MaterialTheme.typography.bodyMedium,
                     )
+                    if (hasList) {
+                        CheckRow("Make the list's items ideas under it", listAsIdeas) { listAsIdeas = it }
+                    }
+                    if (hasTextLists) {
+                        CheckRow("Make the lists in the text ideas under it", textListsAsIdeas) { textListsAsIdeas = it }
+                    }
                     Spacer(Modifier.height(8.dp))
+                    Text("Choose its kind", style = MaterialTheme.typography.labelLarge)
                     IdeaKind.entries.forEach { kind ->
                         ListItem(
                             colors = clearListItemColors(),
@@ -111,7 +142,7 @@ fun NoteDetailScreen(
                             headlineContent = { Text(kind.label) },
                             modifier = Modifier.clickable {
                                 choosingKind = false
-                                viewModel.turnIntoIdea(kind)
+                                viewModel.turnIntoIdea(kind, listAsIdeas = hasList && listAsIdeas, textListsAsIdeas = hasTextLists && textListsAsIdeas)
                             },
                         )
                     }
@@ -120,5 +151,18 @@ fun NoteDetailScreen(
             confirmButton = {},
             dismissButton = { TextButton(onClick = { choosingKind = false }) { Text("Cancel") } },
         )
+    }
+}
+
+/** A choice in the Turn into idea dialog: a checkbox and its label, the whole row tappable. */
+@Composable
+private fun CheckRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().toggleable(value = checked, role = Role.Checkbox, onValueChange = onChange).padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null)
+        Spacer(Modifier.width(12.dp))
+        Text(label, style = MaterialTheme.typography.bodyMedium)
     }
 }
