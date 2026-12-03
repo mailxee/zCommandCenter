@@ -8,6 +8,7 @@ object Routes {
     const val HOME = "home"
     const val SETTINGS = "settings"
     const val GLOSSARY = "glossary"
+    const val BIN = "bin"
 
     /** The map of links and Tidy links; [ARG_ROOT] is an item as "TYPE:id", empty for every network. */
     const val ARG_ROOT = "root"

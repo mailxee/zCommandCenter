@@ -24,6 +24,7 @@ import com.example.xcommandcenter.ui.plan.PlanDetailScreen
 import com.example.xcommandcenter.ui.quote.QuoteDetailScreen
 import com.example.xcommandcenter.ui.settings.SettingsScreen
 import com.example.xcommandcenter.ui.settings.GlossaryScreen
+import com.example.xcommandcenter.ui.settings.BinScreen
 import com.example.xcommandcenter.ui.task.TaskDetailScreen
 
 /**
@@ -70,9 +71,11 @@ fun AppNavHost(
                 onBack = back,
                 onTidy = { navController.navigate(Routes.tidy(null)) },
                 onGlossary = { navController.navigate(Routes.GLOSSARY) },
+                onBin = { navController.navigate(Routes.BIN) },
             )
         }
         composable(Routes.GLOSSARY) { GlossaryScreen(onBack = back) }
+        composable(Routes.BIN) { BinScreen(onBack = back) }
         composable(
             Routes.MAP,
             arguments = listOf(

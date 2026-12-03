@@ -1,5 +1,7 @@
 package com.example.xcommandcenter.data.repository
 
+import com.example.xcommandcenter.data.bin.keeping
+import com.example.xcommandcenter.data.bin.RecycleBin
 import com.example.xcommandcenter.data.dao.HabitDao
 import com.example.xcommandcenter.data.entity.HabitEntity
 import com.example.xcommandcenter.domain.ItemRef
@@ -12,6 +14,7 @@ import java.time.LocalDate
 class HabitRepository(
     private val dao: HabitDao,
     private val reminders: ReminderRepository,
+    private val bin: RecycleBin? = null,
 ) {
     fun observeAll(): Flow<List<HabitEntity>> = dao.observeAll()
 
@@ -52,7 +55,7 @@ class HabitRepository(
     }
 
     suspend fun delete(id: Long) {
-        dao.delete(id)
+        bin.keeping(ItemRef(ItemType.HABIT, id)) { dao.delete(id) }
         reminders.removeOrphans()
     }
 }

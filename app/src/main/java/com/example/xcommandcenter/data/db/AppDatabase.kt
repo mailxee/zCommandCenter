@@ -30,6 +30,8 @@ import com.example.xcommandcenter.data.dao.TagDao
 import com.example.xcommandcenter.data.dao.TaskDao
 import com.example.xcommandcenter.data.dao.ShareDao
 import com.example.xcommandcenter.data.entity.BlockEntity
+import com.example.xcommandcenter.data.entity.BinEntryEntity
+import com.example.xcommandcenter.data.dao.BinDao
 import com.example.xcommandcenter.data.entity.BookEntity
 import com.example.xcommandcenter.data.entity.ChapterEntity
 import com.example.xcommandcenter.data.entity.ChecklistItemEntity
@@ -78,6 +80,7 @@ import com.example.xcommandcenter.data.entity.TaskEntity
         LinkLabelEntity::class,
         GlossaryEntity::class,
         IdeaListItemEntity::class,
+        BinEntryEntity::class,
     ],
     views = [ItemIndexEntry::class],
     // Reset to 1 when Projects became Plans; databases from before that are not migrated (the app is reinstalled).
@@ -96,6 +99,7 @@ import com.example.xcommandcenter.data.entity.TaskEntity
     // 14: ideas have lists, like notes.
     // 15: when a task was completed and when a habit mark was made, for apps that read the shared data.
     // 16: no goals: any left become visions in Ideas (a manual migration, see GoalsToVisions).
+    // 17: the recycle bin.
     version = AppDatabase.VERSION,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -112,6 +116,7 @@ import com.example.xcommandcenter.data.entity.TaskEntity
         AutoMigration(from = 12, to = 13),
         AutoMigration(from = 13, to = 14),
         AutoMigration(from = 14, to = 15),
+        AutoMigration(from = 16, to = 17),
     ],
 )
 @TypeConverters(Converters::class)
@@ -132,6 +137,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun ideaDao(): IdeaDao
     abstract fun glossaryDao(): GlossaryDao
     abstract fun shareDao(): ShareDao
+    abstract fun binDao(): BinDao
 
     /** Moves each task's and habit's single reminder into the new reminders table. */
     class CopyReminders : AutoMigrationSpec {
@@ -157,7 +163,7 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         /** The schema version; also reported to apps that read the shared data (see `ShareProvider`). */
-        const val VERSION = 16
+        const val VERSION = 17
 
         /** The upgrades Room can't write itself; the rest are the auto-migrations above. */
         val MIGRATIONS = arrayOf(GoalsToVisions.MIGRATION_15_16)

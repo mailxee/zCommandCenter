@@ -3,6 +3,7 @@ package com.example.xcommandcenter.ui
 import com.example.xcommandcenter.ui.person.PersonDetailViewModel
 import com.example.xcommandcenter.ui.idea.IdeaDetailViewModel
 import com.example.xcommandcenter.ui.settings.GlossaryViewModel
+import com.example.xcommandcenter.ui.settings.BinViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.CreationExtras
@@ -30,6 +31,7 @@ object AppViewModelProvider {
     val Factory: ViewModelProvider.Factory = viewModelFactory {
         initializer { with(container()) { HomeViewModel(this) } }
         initializer { with(container()) { GlossaryViewModel(glossaryRepository, linkRepository) } }
+        initializer { with(container()) { BinViewModel(recycleBin, binPrefsRepository) } }
         initializer { with(container()) { SettingsViewModel(tabOrderRepository, itemStyleRepository, reminderScheduler, backupRepository, tagRepository, reminderPrefsRepository, routePrefsRepository, linkRepository, modeRepository, autoBackupRepository, shareAccessRepository, mapPrefsRepository) } }
         initializer { with(container()) { MapViewModel(createSavedStateHandle(), linkRepository, mapPrefsRepository) } }
         initializer { with(container()) { TidyViewModel(createSavedStateHandle(), linkRepository) } }

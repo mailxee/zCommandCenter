@@ -1,5 +1,7 @@
 package com.example.xcommandcenter.data.repository
 
+import com.example.xcommandcenter.data.bin.keeping
+import com.example.xcommandcenter.data.bin.RecycleBin
 import androidx.room.RoomDatabase
 import androidx.room.withTransaction
 import com.example.xcommandcenter.data.backup.WordOutline
@@ -20,6 +22,7 @@ class IdeaRepository(
     private val reminders: ReminderRepository,
     /** For doing a change of several steps all or not at all; null in tests that build the repository alone. */
     private val database: RoomDatabase? = null,
+    private val bin: RecycleBin? = null,
 ) {
     fun observeAll(): Flow<List<IdeaEntity>> = dao.observeAll()
 
@@ -61,7 +64,7 @@ class IdeaRepository(
 
     /** Also removes the reminders of what was deleted. */
     suspend fun delete(id: Long) {
-        dao.delete(id)
+        bin.keeping(ItemRef(ItemType.IDEA, id)) { dao.delete(id) }
         reminders.removeOrphans()
     }
 
@@ -106,7 +109,7 @@ class IdeaRepository(
             dao.moveLinks(from, to)
             dao.moveTags(ItemType.NOTE, noteId, ItemType.IDEA, id)
             reminders.replace(to, reminders.times(from))
-            notes.delete(noteId)
+            notes.deleteForGood(noteId)
             FromNote(id, made.size)
         }
 

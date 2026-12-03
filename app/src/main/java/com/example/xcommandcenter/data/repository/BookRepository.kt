@@ -1,5 +1,9 @@
 package com.example.xcommandcenter.data.repository
 
+import com.example.xcommandcenter.domain.ItemType
+import com.example.xcommandcenter.domain.ItemRef
+import com.example.xcommandcenter.data.bin.keeping
+import com.example.xcommandcenter.data.bin.RecycleBin
 import com.example.xcommandcenter.data.dao.BookDao
 import com.example.xcommandcenter.data.entity.BookEntity
 import com.example.xcommandcenter.data.entity.BookWithProgress
@@ -8,7 +12,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 /** Books and their table of contents. */
-class BookRepository(private val dao: BookDao, private val reminders: ReminderRepository) {
+class BookRepository(private val dao: BookDao, private val reminders: ReminderRepository, private val bin: RecycleBin? = null) {
     fun observeAllWithProgress(): Flow<List<BookWithProgress>> = dao.observeAllWithProgress()
 
     fun observe(id: Long): Flow<BookEntity?> = dao.observe(id)
@@ -38,7 +42,7 @@ class BookRepository(private val dao: BookDao, private val reminders: ReminderRe
 
     /** Also removes the reminders of what was deleted. */
     suspend fun delete(id: Long) {
-        dao.delete(id)
+        bin.keeping(ItemRef(ItemType.BOOK, id)) { dao.delete(id) }
         reminders.removeOrphans()
     }
 
@@ -61,7 +65,7 @@ class BookRepository(private val dao: BookDao, private val reminders: ReminderRe
     suspend fun moveChapter(chapterId: Long, offset: Int) = dao.moveChapter(chapterId, offset)
 
     suspend fun deleteChapter(chapterId: Long) {
-        dao.deleteChapter(chapterId)
+        bin.keeping(ItemRef(ItemType.CHAPTER, chapterId)) { dao.deleteChapter(chapterId) }
         reminders.removeOrphans()
     }
 }

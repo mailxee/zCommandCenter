@@ -1,5 +1,9 @@
 package com.example.xcommandcenter.data.repository
 
+import com.example.xcommandcenter.domain.ItemType
+import com.example.xcommandcenter.domain.ItemRef
+import com.example.xcommandcenter.data.bin.keeping
+import com.example.xcommandcenter.data.bin.RecycleBin
 import com.example.xcommandcenter.data.dao.PersonDao
 import com.example.xcommandcenter.data.entity.PersonEntity
 import kotlinx.coroutines.flow.Flow
@@ -8,7 +12,7 @@ import kotlinx.coroutines.flow.combine
 /** A person's profile addresses and item texts, in order. */
 data class PersonLists(val profiles: List<String> = emptyList(), val items: List<String> = emptyList())
 
-class PersonRepository(private val dao: PersonDao, private val reminders: ReminderRepository) {
+class PersonRepository(private val dao: PersonDao, private val reminders: ReminderRepository, private val bin: RecycleBin? = null) {
     fun observeAll(): Flow<List<PersonEntity>> = dao.observeAll()
 
     suspend fun get(id: Long): PersonEntity? = dao.get(id)
@@ -40,7 +44,7 @@ class PersonRepository(private val dao: PersonDao, private val reminders: Remind
 
     /** Also removes the reminders of what was deleted. */
     suspend fun delete(id: Long) {
-        dao.delete(id)
+        bin.keeping(ItemRef(ItemType.PERSON, id)) { dao.delete(id) }
         reminders.removeOrphans()
     }
 }

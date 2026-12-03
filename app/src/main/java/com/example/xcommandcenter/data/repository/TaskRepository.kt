@@ -1,5 +1,7 @@
 package com.example.xcommandcenter.data.repository
 
+import com.example.xcommandcenter.data.bin.keeping
+import com.example.xcommandcenter.data.bin.RecycleBin
 import com.example.xcommandcenter.data.dao.TaskDao
 import com.example.xcommandcenter.data.entity.ChecklistCount
 import com.example.xcommandcenter.data.entity.ChecklistItemEntity
@@ -13,6 +15,7 @@ import kotlinx.coroutines.flow.map
 class TaskRepository(
     private val dao: TaskDao,
     private val reminders: ReminderRepository,
+    private val bin: RecycleBin? = null,
 ) {
     fun observeAll(): Flow<List<TaskEntity>> = dao.observeAll()
 
@@ -67,7 +70,7 @@ class TaskRepository(
     }
 
     suspend fun delete(id: Long) {
-        dao.delete(id)
+        bin.keeping(ItemRef(ItemType.TASK, id)) { dao.delete(id) }
         reminders.removeOrphans()
     }
 
@@ -76,7 +79,11 @@ class TaskRepository(
      * open next occurrence is not completed, so it stays.
      */
     suspend fun deleteCompleted(within: Set<Long>? = null) {
-        if (within == null) dao.deleteCompleted() else dao.deleteAll(dao.completedIds().filter { it in within })
+        val ids = dao.completedIds().filter { within == null || it in within }
+        if (ids.isEmpty()) return
+        val title = if (ids.size == 1) "" else "${ids.size} completed tasks"
+        val refs = ids.map { ItemRef(ItemType.TASK, it) }
+        if (bin == null) dao.deleteAll(ids) else if (ids.size == 1) bin.keep(refs.first()) { dao.deleteAll(ids) } else bin.keep(refs, title) { dao.deleteAll(ids) }
         reminders.removeOrphans()
     }
 }

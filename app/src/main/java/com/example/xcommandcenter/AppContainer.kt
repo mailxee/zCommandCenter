@@ -7,6 +7,8 @@ import com.example.xcommandcenter.data.prefs.ModeRepository
 import com.example.xcommandcenter.data.prefs.MapPrefsRepository
 import com.example.xcommandcenter.data.repository.GlossaryRepository
 import android.content.Context
+import com.example.xcommandcenter.data.bin.RecycleBin
+import com.example.xcommandcenter.data.prefs.BinPrefsRepository
 import com.example.xcommandcenter.data.backup.BackupRepository
 import com.example.xcommandcenter.data.backup.AutoBackupRepository
 import com.example.xcommandcenter.data.db.AppDatabase
@@ -63,17 +65,19 @@ class AppContainer(context: Context) {
         activeSchedule = { scheduleRepository.activeId() },
         carryDays = { reminderPrefsRepository.carryDaysNow() },
     )
+    val binPrefsRepository = BinPrefsRepository(context)
+    val recycleBin = RecycleBin(database, database.binDao(), binPrefsRepository) { reminderRepository }
     private val scheduleChoiceRepository = ScheduleChoiceRepository(context)
     val scheduleRepository: ScheduleRepository = ScheduleRepository(database.scheduleDao(), scheduleChoiceRepository) { reminderRepository }
-    val taskRepository = TaskRepository(database.taskDao(), reminderRepository)
-    val habitRepository = HabitRepository(database.habitDao(), reminderRepository)
-    val planRepository = PlanRepository(database.planDao(), reminderRepository)
-    val noteRepository = NoteRepository(database.noteDao(), reminderRepository)
-    val bookRepository = BookRepository(database.bookDao(), reminderRepository)
-    val quoteRepository = QuoteRepository(database.quoteDao(), reminderRepository)
-    val blockRepository = BlockRepository(database.blockDao(), reminderRepository)
-    val personRepository = PersonRepository(database.personDao(), reminderRepository)
-    val ideaRepository = IdeaRepository(database.ideaDao(), noteRepository, reminderRepository, database)
+    val taskRepository = TaskRepository(database.taskDao(), reminderRepository, bin = recycleBin)
+    val habitRepository = HabitRepository(database.habitDao(), reminderRepository, bin = recycleBin)
+    val planRepository = PlanRepository(database.planDao(), reminderRepository, bin = recycleBin)
+    val noteRepository = NoteRepository(database.noteDao(), reminderRepository, bin = recycleBin)
+    val bookRepository = BookRepository(database.bookDao(), reminderRepository, bin = recycleBin)
+    val quoteRepository = QuoteRepository(database.quoteDao(), reminderRepository, bin = recycleBin)
+    val blockRepository = BlockRepository(database.blockDao(), reminderRepository, bin = recycleBin)
+    val personRepository = PersonRepository(database.personDao(), reminderRepository, bin = recycleBin)
+    val ideaRepository = IdeaRepository(database.ideaDao(), noteRepository, reminderRepository, database, bin = recycleBin)
     val glossaryRepository = GlossaryRepository(database.glossaryDao())
     val itemCardSource = ItemCardSource(
         taskRepository, habitRepository, planRepository, noteRepository, bookRepository, quoteRepository,

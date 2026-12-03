@@ -17,5 +17,7 @@ class XCommandCenterApp : Application() {
         container.applicationScope.launch { container.reminderRepository.rescheduleAll() }
         // Makes sure the daily backup is registered when it is on (an existing registration is kept).
         container.applicationScope.launch { container.autoBackupRepository.schedule() }
+        // What has been in the recycle bin longer than the days set goes for good.
+        container.applicationScope.launch { container.recycleBin.purge() }
     }
 }

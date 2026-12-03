@@ -1,12 +1,16 @@
 package com.example.xcommandcenter.data.repository
 
+import com.example.xcommandcenter.domain.ItemType
+import com.example.xcommandcenter.domain.ItemRef
+import com.example.xcommandcenter.data.bin.keeping
+import com.example.xcommandcenter.data.bin.RecycleBin
 import com.example.xcommandcenter.data.dao.PlanDao
 import com.example.xcommandcenter.data.entity.PlanEntity
 import com.example.xcommandcenter.domain.PlanTree
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 
-class PlanRepository(private val dao: PlanDao, private val reminders: ReminderRepository) {
+class PlanRepository(private val dao: PlanDao, private val reminders: ReminderRepository, private val bin: RecycleBin? = null) {
     fun observeAll(): Flow<List<PlanEntity>> = dao.observeAll()
 
     suspend fun get(id: Long): PlanEntity? = dao.get(id)
@@ -38,7 +42,7 @@ class PlanRepository(private val dao: PlanDao, private val reminders: ReminderRe
 
     /** Also removes the reminders of what was deleted. */
     suspend fun delete(id: Long) {
-        dao.delete(id)
+        bin.keeping(ItemRef(ItemType.PLAN, id)) { dao.delete(id) }
         reminders.removeOrphans()
     }
 }

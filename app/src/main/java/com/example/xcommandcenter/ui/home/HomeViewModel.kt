@@ -1,5 +1,7 @@
 package com.example.xcommandcenter.ui.home
 
+import com.example.xcommandcenter.data.bin.RecycleBin
+import com.example.xcommandcenter.data.entity.BinEntryEntity
 import com.example.xcommandcenter.data.entity.HabitEntity
 import com.example.xcommandcenter.domain.HabitCategory
 import com.example.xcommandcenter.domain.HabitHandoff
@@ -714,6 +716,21 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
 
     fun messageShown() {
         message = null
+    }
+
+    /** What was last moved to the recycle bin, from any screen, for a snackbar with Undo (§2.83). */
+    val lastBinned = container.recycleBin.lastKept
+
+    fun binnedShown(entry: BinEntryEntity) = container.recycleBin.lastKeptShown(entry)
+
+    fun undoBin(entry: BinEntryEntity) {
+        viewModelScope.launch {
+            try {
+                container.recycleBin.restore(entry.id)
+            } catch (e: RecycleBin.RestoreException) {
+                message = "Couldn't put it back. ${e.message}"
+            }
+        }
     }
 
     fun ideasFileName(): String = IdeaNetworkFiles.name(null)

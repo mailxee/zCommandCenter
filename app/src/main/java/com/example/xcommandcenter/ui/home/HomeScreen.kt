@@ -145,6 +145,15 @@ fun HomeScreen(
             viewModel.habitDayChangeShown(change)
         }
     }
+    val binned by viewModel.lastBinned.collectAsStateWithLifecycle()
+    binned?.let { entry ->
+        LaunchedEffect(entry) {
+            val what = if (entry.count > 1) "${entry.title} and what was with it" else entry.title
+            val result = snackbar.showSnackbar("Moved to the recycle bin: $what", actionLabel = "Undo", duration = SnackbarDuration.Long)
+            if (result == SnackbarResult.ActionPerformed) viewModel.undoBin(entry)
+            viewModel.binnedShown(entry)
+        }
+    }
     val linkRootEntry by viewModel.linkRoot.collectAsStateWithLifecycle()
     // Back leaves Reorder or link mode first. Otherwise the first press only says the next one
     // exits (a toast); a second press within two seconds lets the system close the app.

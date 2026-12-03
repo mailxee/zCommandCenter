@@ -186,7 +186,7 @@ fun TasksTab(viewModel: HomeViewModel, onOpen: (ItemRef) -> Unit, controls: Bool
             text = {
                 Text(
                     "This deletes all $completedCount completed tasks, including any hidden by the filters, with their links, " +
-                        "tags and checklists. Open tasks, including the next occurrence of repeating ones, stay.",
+                        "tags and checklists, to the recycle bin. Open tasks, including the next occurrence of repeating ones, stay.",
                 )
             },
             confirmButton = {

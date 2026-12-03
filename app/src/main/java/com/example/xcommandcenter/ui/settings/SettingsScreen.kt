@@ -90,7 +90,9 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onTidy: () -> Unit = {},
     onGlossary: () -> Unit = {},
+    onBin: () -> Unit = {},
     viewModel: SettingsViewModel = viewModel(factory = AppViewModelProvider.Factory),
+    binViewModel: BinViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
     val order by viewModel.order.collectAsStateWithLifecycle()
     val tabModes by viewModel.tabModes.collectAsStateWithLifecycle()
@@ -287,6 +289,26 @@ fun SettingsScreen(
                     Text("Open", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 }
             }
+
+            SectionTitle("Recycle bin")
+            val binDays by binViewModel.days.collectAsStateWithLifecycle()
+            val binEntries by binViewModel.entries.collectAsStateWithLifecycle()
+            Card(Modifier.fillMaxWidth().clickable(onClick = onBin)) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(12.dp)) {
+                    Icon(painterResource(R.drawable.ic_delete), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Recycle bin", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            binEntries?.size?.let { if (it == 0) "Empty" else if (it == 1) "1 deleted item" else "$it deleted items" } ?: "",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Text("Open", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                }
+            }
+            BinDaysPicker(binDays, binViewModel::setDays)
 
             DataSharingSettings(viewModel)
 

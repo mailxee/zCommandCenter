@@ -1,12 +1,16 @@
 package com.example.xcommandcenter.data.repository
 
+import com.example.xcommandcenter.domain.ItemType
+import com.example.xcommandcenter.domain.ItemRef
+import com.example.xcommandcenter.data.bin.keeping
+import com.example.xcommandcenter.data.bin.RecycleBin
 import com.example.xcommandcenter.data.dao.NoteDao
 import com.example.xcommandcenter.data.entity.NoteEntity
 import com.example.xcommandcenter.data.entity.NoteListItemEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-class NoteRepository(private val dao: NoteDao, private val reminders: ReminderRepository) {
+class NoteRepository(private val dao: NoteDao, private val reminders: ReminderRepository, private val bin: RecycleBin? = null) {
     fun observeAll(): Flow<List<NoteEntity>> = dao.observeAll()
 
     suspend fun get(id: Long): NoteEntity? = dao.get(id)
@@ -35,8 +39,14 @@ class NoteRepository(private val dao: NoteDao, private val reminders: ReminderRe
     suspend fun reorder(ids: List<Long>) = dao.reorder(ids)
 
     /** Also removes the reminders of what was deleted. */
-    suspend fun delete(id: Long) {
+    /** Deletes for good, not to the bin: for a note turned into something else. */
+    suspend fun deleteForGood(id: Long) {
         dao.delete(id)
+        reminders.removeOrphans()
+    }
+
+    suspend fun delete(id: Long) {
+        bin.keeping(ItemRef(ItemType.NOTE, id)) { dao.delete(id) }
         reminders.removeOrphans()
     }
 }

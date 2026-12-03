@@ -1598,6 +1598,32 @@ tasks, plans and habits link to visions, principles and ideas.
   (`WordOutline.split`: a `**bold**` start, the text before a ":", or the first sentence). The
   note's links, tags and reminders move to the main idea, and the note is deleted.
 
+### 2.83 The recycle bin
+
+- **Deleting moves to the bin.** Every item delete (tasks, habits, plans, notes, books, chapters,
+  quotes, blocks, people, ideas, and "Delete completed" as one entry) goes through
+  `RecycleBin.keep`: in the delete's own transaction it first reads every row the delete removes
+  (the item's row, what is stored with it such as a checklist, history, list or a book's chapters,
+  the links touching it and the link labels they use, its tags with their names, its reminders)
+  and keeps them as JSON, column by column, in the `bin` table (database version 17, an
+  auto-migration). No item type needs code of its own, and a column added later takes its default
+  when an older entry comes back. Deleting a schedule, a tag or a label, and "Delete everything",
+  stay permanent.
+- **Putting back** (`restore`) inserts the rows with their own ids: Room's ids are AUTOINCREMENT
+  and never reused, so links from other items find the item again. A parent that is gone leaves it
+  at the top; links to items gone meanwhile, and a gone label, are dropped; tags are matched by
+  name; a block whose schedule is gone goes to the first schedule; a chapter whose book is gone
+  can't come back (it says so). The ideas or plans that moved up when it was deleted go back under
+  it if they are still where the delete put them. Chapters are numbered again, and reminders
+  rescheduled.
+- **Keeping.** Entries older than the days set in Settings (7 days to a year, 30 by default;
+  `BinPrefsRepository`) go for good at each start and when the bin opens. Importing a workbook or
+  "Delete everything" empties the bin, since the new data may reuse the ids it would put back.
+- **Screens.** Delete dialogs say "Move to the recycle bin?". After a delete, Home shows "Moved to
+  the recycle bin" with Undo. Settings has a Recycle bin card (opening `BinScreen`: each entry with
+  its type, date and days left, Restore and Delete for good, and Empty bin) and the "Keep deleted
+  items for" choice, also on the bin's screen.
+
 ## 3. Walkthrough: marking a habit done from the Habits tab
 
 The user taps the **"Done today"** check button on *Read 20 pages*.
@@ -1814,6 +1840,7 @@ ten `mipmap-*dpi/ic_launcher*.webp` images (replaced by the logo, §2.14).
 | `data/backup/IdeaNetwork.kt`, `ui/idea/IdeaPlacePicker.kt` | A network of ideas to and from a file, and the picker of where it goes (§2.78). |
 | `data/backup/WordOutline.kt`, `data/backup/IdeaImportPreview.kt`, `ui/idea/IdeaImportPreviewDialog.kt` | Ideas from a Word outline, and the preview shown before any import of ideas (§2.80). |
 | `domain/TextOutline.kt` | Lists typed into text, for turning a note's lists into ideas (§2.82). |
+| `data/bin/RecycleBin.kt`, `data/entity/BinEntryEntity.kt`, `data/dao/BinDao.kt`, `data/prefs/BinPrefsRepository.kt`, `ui/settings/BinScreen.kt` | The recycle bin, how long it keeps things, and its screen (§2.83). |
 | `ui/links/MapPdf.kt`, `ui/links/MapPdfButton.kt` | The map as a vector PDF, on one page or across pages, and its Save as PDF dialog (§2.81). |
 | `data/db/GoalsToVisions.kt`, `data/backup/LegacyGoals.kt` | Goals become visions: the version 16 upgrade, and older workbooks on import (§2.77). |
 | `domain/AppMode.kt`, `data/prefs/ModeRepository.kt` | Do and Think: the mode, each tab's mode, what each mode's networks run through (§2.61). |

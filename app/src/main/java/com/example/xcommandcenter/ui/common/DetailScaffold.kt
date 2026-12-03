@@ -120,10 +120,10 @@ fun DetailScaffold(
     if (confirmDelete && onDelete != null) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete?") },
-            text = { Text(deleteWarning) },
+            title = { Text("Move to the recycle bin?") },
+            text = { Text("$deleteWarning\n\nIt can be put back, with its links, from the recycle bin in Settings.") },
             confirmButton = {
-                TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("Delete") }
+                TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("Move to bin") }
             },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
         )

@@ -117,6 +117,9 @@ interface BackupDao {
     @Query("DELETE FROM person_items") suspend fun deletePersonItems()
     @Query("DELETE FROM people") suspend fun deletePeople()
     @Query("DELETE FROM ideas") suspend fun deleteIdeas()
+    @Query("DELETE FROM bin")
+    suspend fun deleteBin()
+
     @Query("DELETE FROM kept_findings") suspend fun deleteKeptFindings()
 
     @Transaction
@@ -144,6 +147,8 @@ interface BackupDao {
         deleteIdeas()
         // Kept findings name links by id, which new data reuses for other links.
         deleteKeptFindings()
+        // The bin's entries would put back rows by ids the new data may use.
+        deleteBin()
     }
 
     /** [deleteAll], leaving the one schedule there always is and the starting labels. */
