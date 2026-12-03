@@ -1,5 +1,7 @@
 package com.example.xcommandcenter.ui.home
 
+import com.example.xcommandcenter.ui.common.LocalLinksFold
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.SnackbarResult
 import kotlinx.coroutines.delay
 import androidx.compose.ui.platform.LocalContext
@@ -148,8 +150,7 @@ fun HomeScreen(
     val binned by viewModel.lastBinned.collectAsStateWithLifecycle()
     binned?.let { entry ->
         LaunchedEffect(entry) {
-            val what = if (entry.count > 1) "${entry.title} and what was with it" else entry.title
-            val result = snackbar.showSnackbar("Moved to the recycle bin: $what", actionLabel = "Undo", duration = SnackbarDuration.Long)
+            val result = snackbar.showSnackbar("Moved to the recycle bin: ${entry.title}", actionLabel = "Undo", duration = SnackbarDuration.Long)
             if (result == SnackbarResult.ActionPerformed) viewModel.undoBin(entry)
             viewModel.binnedShown(entry)
         }
@@ -233,13 +234,22 @@ fun HomeScreen(
                     IconButton(onClick = onSettings) {
                         Icon(painterResource(R.drawable.ic_settings), contentDescription = "Settings")
                     }
-                    if (selected == ItemType.IDEA && !reorder) {
+                    if (!reorder) {
                         var menu by remember { mutableStateOf(false) }
                         Box {
                             IconButton(onClick = { menu = true }) {
                                 Icon(painterResource(R.drawable.ic_more_vert), contentDescription = "More")
                             }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                // Every tree folds at once, and every card's linked items open or close (§2.84).
+                                if (selected == ItemType.PLAN || selected == ItemType.IDEA) {
+                                    DropdownMenuItem(text = { Text("Expand all") }, onClick = { menu = false; viewModel.foldAll(selected, collapse = false) })
+                                    DropdownMenuItem(text = { Text("Collapse all") }, onClick = { menu = false; viewModel.foldAll(selected, collapse = true) })
+                                }
+                                DropdownMenuItem(text = { Text("Show all linked items") }, onClick = { menu = false; viewModel.foldLinks(open = true) })
+                                DropdownMenuItem(text = { Text("Hide all linked items") }, onClick = { menu = false; viewModel.foldLinks(open = false) })
+                                if (selected == ItemType.IDEA) {
+                                HorizontalDivider()
                                 DropdownMenuItem(
                                     text = { Text("Export all ideas") },
                                     onClick = { menu = false; exportIdeas.launch(viewModel.ideasFileName()) },
@@ -252,6 +262,7 @@ fun HomeScreen(
                                     text = { Text("Import a Word outline…") },
                                     onClick = { menu = false; importOutline.launch(arrayOf(DOCX_MIME, "application/octet-stream")) },
                                 )
+                                }
                             }
                         }
                     }
@@ -311,7 +322,7 @@ fun HomeScreen(
                 TagFilterBar(viewModel, selected)
             }
             val terms by viewModel.terms.collectAsStateWithLifecycle()
-            CompositionLocalProvider(LocalCreateItem provides onCreate, LocalTerms provides terms) {
+            CompositionLocalProvider(LocalCreateItem provides onCreate, LocalTerms provides terms, LocalLinksFold provides viewModel.linksFold) {
                 AnimatedContent(
                     targetState = selected,
                     transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(90)) },

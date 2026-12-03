@@ -1,5 +1,7 @@
 package com.example.xcommandcenter.data.repository
 
+import com.example.xcommandcenter.data.entity.NoteListItemEntity
+import com.example.xcommandcenter.data.entity.NoteEntity
 import com.example.xcommandcenter.data.bin.keeping
 import com.example.xcommandcenter.data.bin.RecycleBin
 import androidx.room.RoomDatabase
@@ -112,6 +114,57 @@ class IdeaRepository(
             notes.deleteForGood(noteId)
             FromNote(id, made.size)
         }
+
+    /**
+     * Makes idea [ideaId] and the ideas under it into one note (§2.85): the idea's title and
+     * explanation, then each idea under it, nested by depth, as an indented "- Name: explanation"
+     * list in the text, or with [asList] as the note's list ("– " per level below the first). The
+     * idea's own list goes into the note's list; its links, tags, reminders and priority move to the
+     * note. The ideas go to the recycle bin as one entry. Returns the note's id; null if it is gone.
+     */
+    suspend fun toNote(ideaId: Long, asList: Boolean = false): Long? = inTransaction {
+        val root = dao.get(ideaId) ?: return@inTransaction null
+        val byParent = dao.getAll().groupBy { it.parentId }
+        val rows = mutableListOf<Pair<IdeaEntity, Int>>()
+        fun walk(parent: Long, depth: Int) {
+            byParent[parent].orEmpty().sortedWith(compareBy({ it.sortOrder }, { it.id })).forEach {
+                rows += it to depth
+                walk(it.id, depth + 1)
+            }
+        }
+        walk(ideaId, 0)
+        val own = dao.listItems(ideaId).sortedBy { it.position }.map { it.text }
+        val points = rows.map { (idea, depth) -> depth to point(idea) }
+        val text = if (asList || points.isEmpty()) {
+            root.body.trim()
+        } else {
+            listOf(root.body.trim(), points.joinToString("\n") { (depth, p) -> "  ".repeat(depth) + "- " + p }).filter { it.isNotEmpty() }.joinToString("\n\n")
+        }
+        val list = own + if (asList) points.map { (depth, p) -> "– ".repeat(depth) + p } else emptyList()
+        val noteId = notes.save(
+            NoteEntity(title = root.title, body = text, createdAt = root.createdAt, priority = root.priority),
+            list.mapIndexed { i, t -> NoteListItemEntity(noteId = 0, position = i, text = t) },
+        )
+        val from = ItemRef(ItemType.IDEA, ideaId)
+        val to = ItemRef(ItemType.NOTE, noteId)
+        dao.moveLinks(from, to)
+        dao.moveTags(ItemType.IDEA, ideaId, ItemType.NOTE, noteId)
+        reminders.replace(to, reminders.times(from))
+        val refs = listOf(from) + rows.map { ItemRef(ItemType.IDEA, it.first.id) }
+        val delete: suspend () -> Unit = { refs.asReversed().forEach { dao.delete(it.id) } }
+        if (bin == null) delete() else bin.keep(refs, root.title, announce = false, delete = delete)
+        reminders.removeOrphans()
+        noteId
+    }
+
+    /** An idea as a list line, "Name: explanation"; the name in ** when a ":" or sentence in it would split it wrongly on the way back. */
+    private fun point(idea: IdeaEntity): String {
+        val title = idea.title.trim().replace(Regex("""\s+"""), " ")
+        val body = idea.body.trim().replace(Regex("""\s+"""), " ")
+        val plain = !title.contains(':') && nameOf(title).first == title
+        val label = if (plain) title else "**$title**"
+        return if (body.isEmpty()) label else "$label: $body"
+    }
 
     /** A list item's name and explanation, as an outline's point: a **bold** start, the text before a ":", or its first sentence. */
     private fun nameOf(text: String): Pair<String, String> {

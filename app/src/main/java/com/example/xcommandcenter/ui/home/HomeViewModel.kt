@@ -1,5 +1,7 @@
 package com.example.xcommandcenter.ui.home
 
+import com.example.xcommandcenter.ui.common.LinksFold
+import com.example.xcommandcenter.domain.FoldAll
 import com.example.xcommandcenter.data.bin.RecycleBin
 import com.example.xcommandcenter.data.entity.BinEntryEntity
 import com.example.xcommandcenter.data.entity.HabitEntity
@@ -359,6 +361,32 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     }.stateIn(emptyList<IdeaOutline.Row<IdeaEntity>>() to 0)
 
     val ideaTree: StateFlow<List<IdeaOutline.Row<IdeaEntity>>> = ideaView.map { it.first }.stateIn(emptyList())
+
+    /**
+     * Collapses or expands every parent in the Plans or Ideas tab, or with [below], that item and
+     * the parents under it (§2.84).
+     */
+    fun foldAll(type: ItemType, collapse: Boolean, below: Long? = null) {
+        viewModelScope.launch {
+            when (type) {
+                ItemType.PLAN -> {
+                    val withTasks = tasksByPlan.first().filterValues { it.isNotEmpty() }.keys
+                    collapsedPlans.setAll(FoldAll.parents(plansRepo.observeAll().first().map { it.id to it.parentId }, withTasks, below), collapse)
+                }
+                ItemType.IDEA ->
+                    container.collapsedIdeasRepository.setAll(FoldAll.parents(ideasRepo.observeAll().first().map { it.id to it.parentId }, below = below), collapse)
+                else -> Unit
+            }
+        }
+    }
+
+    /** Opens or closes the linked items on every card at once; each card can still be toggled. */
+    var linksFold by mutableStateOf(LinksFold(open = false, version = 0))
+        private set
+
+    fun foldLinks(open: Boolean) {
+        linksFold = LinksFold(open, linksFold.version + 1)
+    }
 
     fun setIdeaCollapsed(id: Long, collapsed: Boolean) {
         viewModelScope.launch { container.collapsedIdeasRepository.setCollapsed(id, collapsed) }

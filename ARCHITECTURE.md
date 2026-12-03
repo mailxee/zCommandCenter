@@ -1624,6 +1624,37 @@ tasks, plans and habits link to visions, principles and ideas.
   its type, date and days left, Restore and Delete for good, and Empty bin) and the "Keep deleted
   items for" choice, also on the bin's screen.
 
+### 2.84 Collapse and expand all, and a card's long-press menu
+
+- **Every tab's ⋮** (beside Settings) has "Show all linked items" and "Hide all linked items"; on
+  Plans and Ideas also "Expand all" and "Collapse all". On Ideas the import and export entries
+  follow, under a divider. Linked items open or close through `LinksFold` (a value and a count,
+  given to the cards as `LocalLinksFold`): a new count sets every card, and each card can still be
+  opened or closed on its own afterwards.
+- **A long press on a card** now opens its menu instead of going straight to its network: "Show
+  network", "Show/Hide linked items" when it has some, and for a plan or idea with something under
+  it "Expand all below" and "Collapse all below" (`ItemCard`'s `actions`, `CardAction`). The extra
+  tap is on purpose.
+- **What folds** (`domain/FoldAll.parents`): every item with an item under it, or for a plan also
+  linked tasks; with "below", only that item and those under it. The collapsed sets are the same
+  stored ones the ▲▼ buttons use (`CollapsedPlansRepository.setAll`).
+- **The map** has ⋮ › "Fold all" and "Unfold all" (every branch in the view shown, the middle item
+  aside), and a box's panel has "Fold all below" (it stays open, each branch under it folds) and
+  "Unfold all below" (`MapViewModel.foldAll`).
+
+### 2.85 An idea and the ideas under it become a note
+
+- **The idea page's ⋮ › Turn into note** asks, when there are ideas under it, where they go: in
+  the note's text as an indented list (the default) or in the note's List.
+- **`IdeaRepository.toNote`**, in one transaction: the note takes the idea's title, explanation,
+  priority and date; the ideas under it, in order, become lines "Name: explanation" (explanations
+  on one line), indented two spaces per level under a "- " bullet in the text, or in the List with
+  "– " per level below the first. A name with a ":" in it, or one an outline's split would cut,
+  is written as `**Name**`, so Turn into idea (§2.82) gives back the same names and nesting. The
+  idea's own list goes first in the note's list. Its links, tags and reminders move to the note,
+  and the idea and everything under it go to the recycle bin as one entry, with no Undo snackbar
+  (restoring it brings the ideas back beside the note). The note's page opens with a toast.
+
 ## 3. Walkthrough: marking a habit done from the Habits tab
 
 The user taps the **"Done today"** check button on *Read 20 pages*.
@@ -1840,6 +1871,7 @@ ten `mipmap-*dpi/ic_launcher*.webp` images (replaced by the logo, §2.14).
 | `data/backup/IdeaNetwork.kt`, `ui/idea/IdeaPlacePicker.kt` | A network of ideas to and from a file, and the picker of where it goes (§2.78). |
 | `data/backup/WordOutline.kt`, `data/backup/IdeaImportPreview.kt`, `ui/idea/IdeaImportPreviewDialog.kt` | Ideas from a Word outline, and the preview shown before any import of ideas (§2.80). |
 | `domain/TextOutline.kt` | Lists typed into text, for turning a note's lists into ideas (§2.82). |
+| `domain/FoldAll.kt` | Which items Collapse all and Collapse all below fold (§2.84). |
 | `data/bin/RecycleBin.kt`, `data/entity/BinEntryEntity.kt`, `data/dao/BinDao.kt`, `data/prefs/BinPrefsRepository.kt`, `ui/settings/BinScreen.kt` | The recycle bin, how long it keeps things, and its screen (§2.83). |
 | `ui/links/MapPdf.kt`, `ui/links/MapPdfButton.kt` | The map as a vector PDF, on one page or across pages, and its Save as PDF dialog (§2.81). |
 | `data/db/GoalsToVisions.kt`, `data/backup/LegacyGoals.kt` | Goals become visions: the version 16 upgrade, and older workbooks on import (§2.77). |

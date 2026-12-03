@@ -1,5 +1,11 @@
 package com.example.xcommandcenter.ui.idea
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.RadioButton
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.LaunchedEffect
+import android.widget.Toast
 import com.example.xcommandcenter.ui.common.XLSX_MIME
 import androidx.compose.material3.DropdownMenuItem
 import androidx.activity.result.contract.ActivityResultContracts
@@ -71,6 +77,7 @@ fun IdeaDetailScreen(
     onBack: () -> Unit,
     onOpen: (ItemRef) -> Unit,
     onCreateChild: (parentId: Long) -> Unit,
+    onTurnedIntoNote: (ItemRef) -> Unit = {},
     viewModel: IdeaDetailViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
     val id by viewModel.itemId.collectAsStateWithLifecycle()
@@ -81,6 +88,15 @@ fun IdeaDetailScreen(
     var addingExisting by rememberSaveable { mutableStateOf(false) }
     val parent = all.firstOrNull { it.id == idea.parentId }
     val children = if (id == 0L) emptyList() else all.filter { it.parentId == id }
+    var turningIntoNote by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    LaunchedEffect(viewModel.turnedInto) {
+        viewModel.turnedInto?.let { note ->
+            // A toast, as the note's page replaces this one.
+            viewModel.turnedMessage?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+            onTurnedIntoNote(note)
+        }
+    }
     // The idea, everything under it and the links between them, as a file (§2.78).
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(XLSX_MIME)) { uri ->
         uri?.let(viewModel::exportNetwork)
@@ -98,6 +114,7 @@ fun IdeaDetailScreen(
                 text = { Text("Export this network") },
                 onClick = { close(); exportLauncher.launch(viewModel.networkFileName()) },
             )
+            DropdownMenuItem(text = { Text("Turn into note") }, onClick = { close(); turningIntoNote = true })
         },
     ) {
         SectionTitle("Kind")
@@ -211,6 +228,31 @@ fun IdeaDetailScreen(
             onDismiss = { choosingParent = false },
         )
     }
+
+    if (turningIntoNote) {
+        // Where the ideas under it go (§2.85): an indented list in the note's text, or its List.
+        var asList by rememberSaveable { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { turningIntoNote = false },
+            title = { Text("Turn into note") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        "The idea becomes a note, taking its links, tags and reminders with it; its explanation becomes the note's text and its list the note's list." +
+                            if (children.isNotEmpty()) " The ideas under it become a list in the note and go to the recycle bin." else "",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    if (children.isNotEmpty()) {
+                        Text("Put the ideas under it", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+                        ChoiceRow("In the note's text, as an indented list", !asList) { asList = false }
+                        ChoiceRow("In the note's List", asList) { asList = true }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { turningIntoNote = false; viewModel.turnIntoNote(asList) }) { Text("Turn into note") } },
+            dismissButton = { TextButton(onClick = { turningIntoNote = false }) { Text("Cancel") } },
+        )
+    }
 }
 
 /** The kind's definition under the picker, so the choice is easy to make. */
@@ -270,4 +312,17 @@ private fun ExistingIdeasPicker(all: List<IdeaEntity>, excluded: Set<Long>, onAd
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+/** One choice in the Turn into note dialog: a radio button and its label, the whole row tappable. */
+@Composable
+private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().selectable(selected = selected, onClick = onClick, role = Role.RadioButton),
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Spacer(Modifier.width(8.dp))
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+    }
 }

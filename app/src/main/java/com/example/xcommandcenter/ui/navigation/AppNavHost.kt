@@ -127,6 +127,11 @@ fun AppNavHost(
                     onBack = back,
                     onOpen = open,
                     onCreateChild = { parentId -> navController.navigate(Routes.newItem(ItemType.IDEA, parentId)) },
+                    onTurnedIntoNote = { ref ->
+                        // The idea is gone: its page gives way to the note's.
+                        navController.popBackStack()
+                        open(ref)
+                    },
                 )
             }
         }

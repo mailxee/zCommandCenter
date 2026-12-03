@@ -1,5 +1,7 @@
 package com.example.xcommandcenter.ui.links
 
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
 import com.example.xcommandcenter.domain.AppMode
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -157,6 +159,14 @@ fun MapScreen(
                     }
                     val count = s?.suggestions ?: 0
                     TextButton(onClick = { onTidy(root) }) { Text(if (count > 0) "Tidy links · $count" else "Tidy links") }
+                    var more by remember { mutableStateOf(false) }
+                    Box {
+                        IconButton(onClick = { more = true }) { Icon(painterResource(R.drawable.ic_more_vert), contentDescription = "More") }
+                        DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                            DropdownMenuItem(text = { Text("Fold all") }, onClick = { more = false; viewModel.foldAll(fold = true) })
+                            DropdownMenuItem(text = { Text("Unfold all") }, onClick = { more = false; viewModel.foldAll(fold = false) })
+                        }
+                    }
                 },
             )
         },
@@ -330,6 +340,11 @@ private fun NodePanel(node: MapNode, state: MapState, detail: ItemDetail?, viewM
                 TextButton(onClick = { viewModel.startPlacingUnder(node.ref) }) { Text("Move under…") }
                 if (state.under[node.ref] != null) TextButton(onClick = { viewModel.putUnder(node.ref, null) }) { Text("Make top level") }
             }
+            // Its branches folded or opened at once (§2.84), when there are some under it.
+            if (state.tree.children[node.ref].orEmpty().any { state.tree.children[it].orEmpty().isNotEmpty() }) {
+                TextButton(onClick = { viewModel.foldAll(fold = true, below = node.ref) }) { Text("Fold all below") }
+            }
+            if (state.belowCount(node.ref) > 0) TextButton(onClick = { viewModel.foldAll(fold = false, below = node.ref) }) { Text("Unfold all below") }
         }
         // How this item's branch is laid out, when it has one (the map's own item uses Layout above).
         // Not inside a By route branch, which places everything in it by its rows.

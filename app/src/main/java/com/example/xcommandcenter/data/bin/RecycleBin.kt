@@ -45,9 +45,10 @@ class RecycleBin(
 
     /**
      * Keeps [refs] (and what goes with them) in one entry named [title], then runs [delete], all in
-     * one transaction. Nothing is kept for refs whose rows are already gone.
+     * one transaction. Nothing is kept for refs whose rows are already gone. [announce] offers Undo
+     * on Home; not for something turned into something else.
      */
-    suspend fun keep(refs: List<ItemRef>, title: String, delete: suspend () -> Unit) {
+    suspend fun keep(refs: List<ItemRef>, title: String, announce: Boolean = true, delete: suspend () -> Unit) {
         val entry = db.withTransaction {
             val sql = db.openHelper.writableDatabase
             val (payload, count) = capture(sql, refs)
@@ -57,11 +58,11 @@ class RecycleBin(
                 e.copy(id = dao.insert(e))
             }
         }
-        if (entry != null) _lastKept.value = entry
+        if (entry != null && announce) _lastKept.value = entry
     }
 
     /** Keeps one item, titled from its own row. */
-    suspend fun keep(ref: ItemRef, delete: suspend () -> Unit) = keep(listOf(ref), titleOf(ref), delete)
+    suspend fun keep(ref: ItemRef, delete: suspend () -> Unit) = keep(listOf(ref), titleOf(ref), delete = delete)
 
     /** Why an entry couldn't be put back. */
     class RestoreException(message: String) : Exception(message)

@@ -404,6 +404,23 @@ class MapViewModel(savedState: SavedStateHandle, private val links: LinkReposito
         if (sel is MapSelection.Node && sel.ref != ref && state.value?.tree?.descendants(ref)?.contains(sel.ref) == true) selection.value = null
     }
 
+    /**
+     * Folds or unfolds every branch in the view shown (§2.84). With [below], only under that item:
+     * folding keeps the item open with each branch under it folded; unfolding opens it all.
+     */
+    fun foldAll(fold: Boolean, below: ItemRef? = null) {
+        val s = state.value ?: return
+        val tree = s.tree
+        val within = if (below == null) tree.children.keys else tree.descendants(below) + (if (fold) emptySet() else setOf(below))
+        val branches = within.filter { it != s.root?.ref && tree.children[it].orEmpty().isNotEmpty() }.toSet()
+        folds.value = folds.value.let { all ->
+            val set = all[s.viewKey].orEmpty()
+            all + (s.viewKey to if (fold) set + branches else set - branches)
+        }
+        val sel = selection.value
+        if (fold && sel is MapSelection.Node && branches.any { tree.descendants(it).contains(sel.ref) }) selection.value = null
+    }
+
     /** Back to the layout's own places in the view shown. */
     fun resetPositions() {
         val view = state.value?.viewKey ?: return

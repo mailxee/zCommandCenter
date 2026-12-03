@@ -1,5 +1,11 @@
 package com.example.xcommandcenter.ui.common
 
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
 import com.example.xcommandcenter.domain.Profiles
 import com.example.xcommandcenter.data.repository.PersonLists
 import com.example.xcommandcenter.data.entity.PersonEntity
@@ -264,7 +270,8 @@ fun ItemCard(
     shape: Shape = RoundedCornerShape(12.dp),
     outline: OutlineGuides? = null,
     onLongClick: (() -> Unit)? = null,
-    longClickLabel: String = "Show linked items",
+    longClickLabel: String = "More actions",
+    actions: List<CardAction> = emptyList(),
 ) {
     val haptics = LocalHapticFeedback.current
     val depth = outline?.depth ?: 0
@@ -272,7 +279,17 @@ fun ItemCard(
     // A strip down the left edge in the priority's color, faded once the item is done.
     val strip = text.priority?.takeIf { !child }?.let { priorityColor(it).copy(alpha = if (text.done) 0.35f else 1f) }
     val guideColor = MaterialTheme.colorScheme.outlineVariant
-    var showLinks by rememberSaveable { mutableStateOf(false) }
+    // "Show all linked items" and "Hide all" (§2.84) reach every card; each can still be toggled.
+    val fold = LocalLinksFold.current
+    var showLinks by rememberSaveable { mutableStateOf(fold.open) }
+    var foldApplied by rememberSaveable { mutableIntStateOf(fold.version) }
+    LaunchedEffect(fold) {
+        if (fold.version != foldApplied) {
+            showLinks = fold.open
+            foldApplied = fold.version
+        }
+    }
+    var menu by remember { mutableStateOf(false) }
     val content: @Composable ColumnScope.() -> Unit = {
         Column(
             Modifier.drawBehind {
@@ -335,7 +352,9 @@ fun ItemCard(
             footer?.let { Box(Modifier.padding(start = CardPadding + StripWidth, end = CardPadding, bottom = CardPadding)) { it() } }
         }
     }
-    // Material's clickable Card takes no long press, so the card's content handles both.
+    // Material's clickable Card takes no long press, so the card's content handles both. A long
+    // press opens the card's menu: its network, its linked items, and [actions] (§2.84).
+    Box {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = shape,
@@ -346,10 +365,10 @@ fun ItemCard(
         Column(
             Modifier.combinedClickable(
                 onClick = onClick,
-                onLongClick = onLongClick?.let { show ->
+                onLongClick = onLongClick?.let {
                     {
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        show()
+                        menu = true
                     }
                 },
                 onLongClickLabel = if (onLongClick != null) longClickLabel else null,
@@ -357,7 +376,28 @@ fun ItemCard(
             content = content,
         )
     }
+    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+        DropdownMenuItem(text = { Text("Show network") }, onClick = { menu = false; onLongClick?.invoke() })
+        if (links.isNotEmpty()) {
+            DropdownMenuItem(
+                text = { Text(if (showLinks) "Hide linked items" else "Show linked items") },
+                onClick = { menu = false; showLinks = !showLinks },
+            )
+        }
+        actions.forEach { action ->
+            DropdownMenuItem(text = { Text(action.label) }, onClick = { menu = false; action.onClick() })
+        }
+    }
+    }
 }
+
+/** "Show all linked items" or "Hide all": a new [version] sets every card's linked items to [open] (§2.84). */
+data class LinksFold(val open: Boolean, val version: Int)
+
+val LocalLinksFold = compositionLocalOf { LinksFold(open = false, version = 0) }
+
+/** One more entry in a card's long-press menu, such as "Collapse all below". */
+data class CardAction(val label: String, val onClick: () -> Unit)
 
 private val StripWidth = 4.dp
 private val OutlineIndent = 28.dp

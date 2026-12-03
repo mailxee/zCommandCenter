@@ -24,6 +24,15 @@ class CollapsedPlansRepository(private val context: Context, name: String = KEY)
         }
     }
 
+    /** Collapses or expands all of [ids] at once. */
+    suspend fun setAll(ids: Set<Long>, collapsed: Boolean) {
+        val names = ids.map { it.toString() }.toSet()
+        context.settingsStore.edit { prefs ->
+            val current = prefs[key].orEmpty()
+            prefs[key] = if (collapsed) current + names else current - names
+        }
+    }
+
     companion object {
         const val KEY = "collapsed_plans"
         const val IDEAS_KEY = "collapsed_ideas"

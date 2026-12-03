@@ -1,5 +1,7 @@
 package com.example.xcommandcenter.ui.idea
 
+import com.example.xcommandcenter.domain.PlanTree
+import com.example.xcommandcenter.domain.ItemRef
 import android.net.Uri
 import com.example.xcommandcenter.data.backup.BackupRepository
 import com.example.xcommandcenter.data.backup.IdeaNetworkFiles
@@ -32,9 +34,9 @@ class IdeaDetailViewModel(
     links: LinkRepository,
     tags: TagRepository,
     cards: ItemCardSource,
-    reminders: ReminderRepository,
+    private val reminderRepo: ReminderRepository,
     private val backup: BackupRepository? = null,
-) : ItemDetailViewModel(savedStateHandle, ItemType.IDEA, links, tags, cards, reminders) {
+) : ItemDetailViewModel(savedStateHandle, ItemType.IDEA, links, tags, cards, reminderRepo) {
 
     var idea by mutableStateOf(
         IdeaEntity(title = "", parentId = savedStateHandle.get<Long>(Routes.ARG_PARENT)?.takeIf { it != 0L }),
@@ -133,6 +135,45 @@ class IdeaDetailViewModel(
                 "Exported ${if (count == 1) "1 idea" else "$count ideas"}."
             } catch (e: Exception) {
                 "Export failed: ${e.message ?: e.javaClass.simpleName}"
+            }
+        }
+    }
+
+    /** The note this idea became, to open in its place (§2.85). */
+    var turnedInto by mutableStateOf<ItemRef?>(null)
+        private set
+
+    /** What turning into a note did, said once the note opens. */
+    var turnedMessage: String? = null
+        private set
+
+    /**
+     * Saves the idea, then makes it and the ideas under it one note (§2.85): those ideas as an
+     * indented list in its text, or with [asList] as its list. The ideas go to the recycle bin.
+     */
+    fun turnIntoNote(asList: Boolean) {
+        if (idea.title.isBlank()) {
+            message = "Write the idea first"
+            return
+        }
+        val toSave = idea.copy(id = itemId.value, title = idea.title.trim(), body = idea.body.trim())
+        val listItems = list.filter { it.text.isNotBlank() }.map { IdeaListItemEntity(ideaId = itemId.value, position = 0, text = it.text.trim()) }
+        viewModelScope.launch {
+            try {
+                val id = repository.save(toSave, listItems)
+                reminderRepo.replace(ItemRef(ItemType.IDEA, id), reminders)
+                markClean()
+                val under = PlanTree.subtreeIds(id, allIdeas.value, { it.id }, { it.parentId }).size - 1
+                repository.toNote(id, asList)?.let { noteId ->
+                    turnedMessage = when (under) {
+                        0 -> "Turned into a note"
+                        1 -> "Turned into a note; the idea under it is in the recycle bin"
+                        else -> "Turned into a note; the $under ideas under it are in the recycle bin"
+                    }
+                    turnedInto = ItemRef(ItemType.NOTE, noteId)
+                }
+            } catch (e: IllegalArgumentException) {
+                message = e.message
             }
         }
     }

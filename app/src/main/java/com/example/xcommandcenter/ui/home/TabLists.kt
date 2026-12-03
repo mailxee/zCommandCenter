@@ -1,5 +1,6 @@
 package com.example.xcommandcenter.ui.home
 
+import com.example.xcommandcenter.ui.common.CardAction
 import com.example.xcommandcenter.domain.AppMode
 import com.example.xcommandcenter.ui.common.personCardText
 import com.example.xcommandcenter.ui.common.ideaCardText
@@ -377,6 +378,7 @@ private fun PlanRow(
         links = otherLinks,
         tags = tagFilter.tagsOf(ref),
         onLongClick = { viewModel.showNetwork(ref) },
+        actions = if (row.hasChildren) foldActions(viewModel, ItemType.PLAN, plan.id) else emptyList(),
         reminder = viewModel.reminderOf(ref),
         onClick = { onOpen(ref) },
         shape = shape,
@@ -615,6 +617,7 @@ fun IdeasTab(viewModel: HomeViewModel, onOpen: (ItemRef) -> Unit, controls: Bool
                         links = links[ref].orEmpty(),
                         tags = tagFilter.tagsOf(ref),
                         onLongClick = { viewModel.showNetwork(ref) },
+                        actions = if (row.childCount > 0) foldActions(viewModel, ItemType.IDEA, idea.id) else emptyList(),
                         reminder = viewModel.reminderOf(ref),
                         onClick = { onOpen(ref) },
                         shape = shape,
@@ -852,3 +855,9 @@ private fun <T> withoutRowsBelow(rows: List<T>, isTop: (T) -> Boolean, depth: (T
     while (end < rows.size && depth(rows[end]) > depth(rows[start])) end++
     return rows.subList(0, start + 1) + rows.subList(end, rows.size)
 }
+
+/** A parent's long-press entries: fold it and everything under it at once (§2.84). */
+private fun foldActions(viewModel: HomeViewModel, type: ItemType, id: Long) = listOf(
+    CardAction("Expand all below") { viewModel.foldAll(type, collapse = false, below = id) },
+    CardAction("Collapse all below") { viewModel.foldAll(type, collapse = true, below = id) },
+)
