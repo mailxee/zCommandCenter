@@ -123,6 +123,9 @@ internal object MapPdf {
         val rows: Int,
     ) {
         val pages: Int get() = columns * rows
+
+        /** How large the boxes' titles print, in points (12 sp on screen). */
+        val titlePoints: Float get() = 12f * scale
         val landscape: Boolean get() = pageWidth > pageHeight
         internal val areaWidth get() = pageWidth - 2 * MARGIN
         internal val areaHeight get() = pageHeight - 2 * MARGIN - HEADER - if (pages > 1) FOOTER else 0f
@@ -130,8 +133,12 @@ internal object MapPdf {
 
     private fun measurer(context: Context) = TextMeasurer(createFontFamilyResolver(context), density, LayoutDirection.Ltr, cacheSize = 0)
 
-    /** Lays [view] out at print size and works out its pages on [paper], turned as [turn] says (by default whichever way fits best). */
-    fun plan(context: Context, view: MapPrintView, paper: Paper, fit: PdfFit, turn: PageTurn = PageTurn.BEST): Plan {
+    /**
+     * Lays [view] out at print size and works out its pages on [paper], turned as [turn] says (by
+     * default whichever way fits best). Across pages, [pages] (when given) is how many sheets at
+     * most: the map is sized to fill them, as large as they allow.
+     */
+    fun plan(context: Context, view: MapPrintView, paper: Paper, fit: PdfFit, turn: PageTurn = PageTurn.BEST, pages: Int? = null): Plan {
         val measurer = measurer(context)
         val sizes = view.state.nodes.associate { it.ref to measureNode(it, view.state, view.detail, measurer, view.styles, density) }
         val placed = place(view.state, sizes, view.detail, view.bothSides, view.routeWidth)
@@ -150,6 +157,28 @@ internal object MapPdf {
             PdfFit.ONE_PAGE -> {
                 val (pw, ph) = turns.maxBy { (pw, ph) -> min(areaW(pw) / w, areaH(ph, false) / h) }
                 Plan(placed, view.styles, pw, ph, min(min(areaW(pw) / w, areaH(ph, false) / h), MOST_ENLARGED), 1, 1)
+            }
+            PdfFit.PAGES if pages != null && pages > 1 -> {
+                // Every grid of at most [pages] sheets, each way the paper may turn: the one that
+                // prints the map largest, and of those the fewest sheets.
+                data class Grid(val pw: Float, val ph: Float, val cols: Int, val rows: Int, val scale: Float)
+                val grids = turns.flatMap { (pw, ph) ->
+                    (1..pages).flatMap { cols ->
+                        (1..pages / cols).map { rows ->
+                            val many = cols * rows > 1
+                            val across = cols * areaW(pw) - (cols - 1) * OVERLAP
+                            val down = rows * areaH(ph, many) - (rows - 1) * OVERLAP
+                            Grid(pw, ph, cols, rows, min(min(across / w, down / h), MOST_ENLARGED))
+                        }
+                    }
+                }
+                val best = grids.maxOf { it.scale }
+                val g = grids.filter { it.scale >= best * 0.999f }.minBy { it.cols * it.rows }
+                // The sheets the map needs at that size (a capped small map may need fewer).
+                fun count(content: Float, area: Float) = if (content <= area) 1 else 1 + ceil((content - area) / (area - OVERLAP)).toInt()
+                val cols = count(w * g.scale, areaW(g.pw)).coerceAtMost(g.cols)
+                val rows = count(h * g.scale, areaH(g.ph, cols * g.rows > 1)).coerceAtMost(g.rows)
+                Plan(placed, view.styles, g.pw, g.ph, g.scale, cols, rows)
             }
             PdfFit.PAGES -> {
                 val s = READABLE_SCALE

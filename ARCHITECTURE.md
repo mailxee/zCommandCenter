@@ -1570,7 +1570,10 @@ tasks, plans and habits link to visions, principles and ideas.
   pages (at 0.8 of screen size, so 12 sp titles print at about 10 pt; turned whichever way needs
   fewer pages; pages overlap by 18 pt, about 6 mm, for joining, and each says which row and column it
   is). Paper A4, Letter (the default in the US, Canada and a few others) or A3. Orientation
-  (`PageTurn`): Best fit (the turns above, the default), Portrait or Landscape. The dialog shows how
+  (`PageTurn`): Best fit (the turns above, the default), Portrait or Landscape. Across pages takes
+  as many sheets as a readable size needs, or (Choose, with − and +, 2 to 64) at most a number: of
+  every grid that fits in it, each way the paper may turn, the one printing the map largest (at
+  most 1.5 times), fewest sheets on a tie; the dialog says the grid and the titles' size in pt. The dialog shows how
   many pages Across pages would take. The file is saved where the user picks
   (`CreateDocument("application/pdf")`), named `Map-<title>-<date>.pdf`.
 - **What is drawn** (`ui/links/MapPdf.kt`): what the map shows now (`MapCanvas` reports a

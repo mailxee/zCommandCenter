@@ -130,6 +130,13 @@ class MapPdfTest {
         assertEquals(big.pages, pages(big, "map-pages"))
         // A small map needs only one page.
         assertEquals(1, MapPdf.plan(context, view(state(1, 2)), Paper.A4, PdfFit.PAGES).pages)
+        // A number of pages chosen: no more sheets than that, the map larger with more of them.
+        val auto = MapPdf.plan(context, view(state(8, 7)), Paper.A4, PdfFit.PAGES)
+        val two = MapPdf.plan(context, view(state(8, 7)), Paper.A4, PdfFit.PAGES, pages = 2)
+        val many = MapPdf.plan(context, view(state(8, 7)), Paper.A4, PdfFit.PAGES, pages = auto.pages + 4)
+        assertTrue(two.pages <= 2 && many.pages <= auto.pages + 4)
+        assertTrue(two.scale < auto.scale && many.scale > auto.scale)
+        assertTrue(MapPdf.plan(context, view(state(8, 7)), Paper.A4, PdfFit.PAGES, PageTurn.PORTRAIT, 6).let { !it.landscape && it.pages <= 6 })
         // Turned as chosen, whichever way would fit better.
         listOf(PdfFit.ONE_PAGE, PdfFit.PAGES).forEach { fit ->
             assertTrue(!MapPdf.plan(context, view(state(8, 7)), Paper.A4, fit, PageTurn.PORTRAIT).landscape)
