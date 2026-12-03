@@ -21,6 +21,7 @@ import com.example.xcommandcenter.domain.LineWidth
 import com.example.xcommandcenter.domain.LinkLabels
 import com.example.xcommandcenter.domain.MapFilter
 import com.example.xcommandcenter.domain.MapPositions
+import com.example.xcommandcenter.domain.MapViews
 import com.example.xcommandcenter.domain.MapStyle
 import com.example.xcommandcenter.domain.TabModes
 import com.example.xcommandcenter.ui.navigation.Routes
@@ -29,9 +30,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -107,6 +111,17 @@ data class MapState(
     val explanations: Map<ItemRef, String> = emptyMap(),
     /** Every idea's (Think) or plan's (Do) parent, shown or not, for moving items under others. */
     val under: Map<ItemRef, ItemRef> = emptyMap(),
+    /** The map's normal view's key; [viewKey] is the detailed view's while [detailed] (§2.87). */
+    val baseKey: String = "",
+    /** The detailed view: every box shows all its text, its list too, at any zoom. */
+    val detailed: Boolean = false,
+    /** Each item's whole explanation and list, in the detailed view. */
+    val details: Map<ItemRef, ItemDetail> = emptyMap(),
+    /** In the detailed view, boxes cut back to their title, and boxes with their list folded. */
+    val titleOnly: Set<ItemRef> = emptySet(),
+    val listHidden: Set<ItemRef> = emptySet(),
+    /** Set the first time this view opens: what it folds then, to be kept. */
+    val firstFolds: Set<ItemRef>? = null,
 ) {
     /** The tab whose items can be put under one another on this map: ideas in Think, plans in Do. */
     val parentType: ItemType get() = if (mode == AppMode.THINK) ItemType.IDEA else ItemType.PLAN
@@ -203,16 +218,39 @@ class MapViewModel(savedState: SavedStateHandle, private val links: LinkReposito
 
     private var focused = false
 
-    /** Items folded on the map, per view; for this visit only. */
-    private val folds = MutableStateFlow<Map<String, Set<ItemRef>>>(emptyMap())
+    /** The map shown: its normal view's key, and whether it is in its detailed view (§2.87). */
+    private val where = combine(root, links.mode, prefs.detailed) { root, mode, detailed ->
+        val base = MapPositions.viewKey(mode, root)
+        base to (base in detailed)
+    }.distinctUntilChanged()
+
+    /** Whole explanations and lists, read only while a detailed view is shown. */
+    private val details = where.map { it.second }.distinctUntilChanged().flatMapLatest { on -> if (on) links.details else flowOf(emptyMap()) }
+
+    /** Views without where they were looked at, which changes as the map moves and needs no new picture. */
+    private val kept = prefs.views.map { all -> all.mapValues { it.value.copy(camera = null) } }.distinctUntilChanged()
 
     val state: StateFlow<MapState?> = combine(
-        combine(links.observeGraph(), links.explanations, ::Pair), root, prefs.styles, combine(links.mode, links.tabModes, ::Pair),
-        combine(prefs.filter, prefs.positions, folds, ::Triple),
-    ) { (graph, explanations), root, styles, (mode, tabModes), (filter, positions, folds) ->
-        val view = MapPositions.viewKey(mode, root)
-        build(graph, root, styles[mode].orEmpty(), mode, tabModes, filter, view, positions[view].orEmpty(), folds[view].orEmpty(), explanations)
+        combine(links.observeGraph(), links.explanations, details, ::Triple), root, prefs.styles, combine(links.mode, links.tabModes, where, ::Triple),
+        combine(prefs.filter, prefs.positions, kept, ::Triple),
+    ) { (graph, explanations, details), root, styles, (mode, tabModes, where), (filter, positions, kept) ->
+        val (base, detailed) = where
+        val view = if (detailed) MapViews.detailKey(base) else base
+        // A detailed view opened for the first time starts with what its normal view folds.
+        val fromBase = if (detailed && view !in kept) kept[base]?.folded else null
+        val saved = kept[view] ?: fromBase?.let { MapViews.View(folded = it) }
+        build(graph, root, styles[mode].orEmpty(), mode, tabModes, filter, view, positions[view].orEmpty(), saved, explanations).let { s ->
+            s.copy(baseKey = base, detailed = detailed, details = details, firstFolds = fromBase ?: s.firstFolds)
+        }
+    }.onEach { s ->
+        // A view opened for the first time keeps the folds it opened with, so it opens so again.
+        s.firstFolds?.let { first -> prefs.updateView(s.viewKey) { it ?: MapViews.View(folded = first) } }
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Where [view] was last looked at, if it was. */
+    suspend fun cameraOf(view: String): MapViews.Camera? = prefs.views.first()[view]?.camera
+
+    fun saveCamera(view: String, camera: MapViews.Camera) = prefs.saveCamera(view, camera)
 
     /** The selected item's explanation and list, for its panel. */
     val detail: StateFlow<Pair<ItemRef, ItemDetail>?> = selection.flatMapLatest { sel ->
@@ -227,6 +265,12 @@ class MapViewModel(savedState: SavedStateHandle, private val links: LinkReposito
                     if (s == null || focused) return@collect
                     focused = true
                     val f = s.findings.firstOrNull { it.key == focus }
+                    // What a finding is about is never folded away: the items above it open.
+                    val about = f?.items.orEmpty().filter { it in s.foldHidden }
+                    if (about.isNotEmpty()) {
+                        val above = about.flatMap { r -> generateSequence(s.tree.parent[r]) { s.tree.parent[it] }.toList() }.toSet()
+                        changeFolds(s) { it - above }
+                    }
                     selection.value = f?.link?.let { MapSelection.Edge(it.id) } ?: f?.endPoint?.let { MapSelection.Node(it) }
                 }
             }
@@ -235,7 +279,7 @@ class MapViewModel(savedState: SavedStateHandle, private val links: LinkReposito
 
     private fun build(
         graph: LinkGraph, root: ItemRef?, styles: Map<ItemRef?, MapStyle>, mode: AppMode, tabModes: TabModes, filter: MapFilter,
-        view: String, offsets: Map<ItemRef, GraphLayout.Point>, folded: Set<ItemRef>, explanations: Map<ItemRef, String>,
+        view: String, offsets: Map<ItemRef, GraphLayout.Point>, saved: MapViews.View?, explanations: Map<ItemRef, String>,
     ): MapState {
         val think = mode == AppMode.THINK
         val shown = graph.nodes(root, mode)
@@ -314,6 +358,9 @@ class MapViewModel(savedState: SavedStateHandle, private val links: LinkReposito
             else -> emptyList()
         }
         val tree = GraphLayout.tree(roots, refs, pairs, firm = parents.toList().sortedBy { outline[it.first] ?: Int.MAX_VALUE })
+        // Opened before, a view folds what it was left folding; the first time, its side branches (§2.87).
+        val firstFolds = if (saved == null) MapViews.firstFolds(root, tree.roots, parents, tree.children) else null
+        val folded = saved?.folded ?: firstFolds.orEmpty()
         // Folding hides what is below an item in the tree, with the lines to it.
         val fold = folded.filter { it in visible && tree.children[it].orEmpty().isNotEmpty() }.toSet()
         val foldHidden = fold.flatMap { tree.descendants(it) }.toSet()
@@ -344,6 +391,9 @@ class MapViewModel(savedState: SavedStateHandle, private val links: LinkReposito
             foldHidden = foldHidden,
             explanations = explanations,
             under = graph.under(mode).toMap(),
+            titleOnly = saved?.titleOnly.orEmpty(),
+            listHidden = saved?.listHidden.orEmpty(),
+            firstFolds = firstFolds,
         )
     }
 
@@ -388,17 +438,24 @@ class MapViewModel(savedState: SavedStateHandle, private val links: LinkReposito
         val branch = if (ref == null || ref == s.root?.ref) s.nodes.map { it.ref } else listOf(ref) + s.tree.descendants(ref)
         viewModelScope.launch {
             prefs.setMapStyle(s.mode, ref, style)
-            prefs.forget(s.viewKey, branch)
+            // A layout serves both views, so both put the branch back in its places.
+            prefs.forget(s.baseKey, branch)
+            prefs.forget(MapViews.detailKey(s.baseKey), branch)
         }
+    }
+
+    /** [s]'s view, kept or (the first time) as it opened. */
+    private fun keptOr(s: MapState, v: MapViews.View?) = v ?: MapViews.View(folded = s.firstFolds ?: s.folded)
+
+    /** Changes what [s]'s view folds, from what is kept. */
+    private fun changeFolds(s: MapState, change: (Set<ItemRef>) -> Set<ItemRef>) {
+        viewModelScope.launch { prefs.updateView(s.viewKey) { v -> keptOr(s, v).let { it.copy(folded = change(it.folded)) } } }
     }
 
     /** Folds or unfolds what is below [ref] in the tree, in the view shown. */
     fun toggleFold(ref: ItemRef) {
-        val view = state.value?.viewKey ?: return
-        folds.value = folds.value.let { all ->
-            val set = all[view].orEmpty()
-            all + (view to if (ref in set) set - ref else set + ref)
-        }
+        val s = state.value ?: return
+        changeFolds(s) { set -> if (ref in set) set - ref else set + ref }
         // A selected item that the fold hides is no longer selected.
         val sel = selection.value
         if (sel is MapSelection.Node && sel.ref != ref && state.value?.tree?.descendants(ref)?.contains(sel.ref) == true) selection.value = null
@@ -413,12 +470,27 @@ class MapViewModel(savedState: SavedStateHandle, private val links: LinkReposito
         val tree = s.tree
         val within = if (below == null) tree.children.keys else tree.descendants(below) + (if (fold) emptySet() else setOf(below))
         val branches = within.filter { it != s.root?.ref && tree.children[it].orEmpty().isNotEmpty() }.toSet()
-        folds.value = folds.value.let { all ->
-            val set = all[s.viewKey].orEmpty()
-            all + (s.viewKey to if (fold) set + branches else set - branches)
-        }
+        changeFolds(s) { set -> if (fold) set + branches else set - branches }
         val sel = selection.value
         if (fold && sel is MapSelection.Node && branches.any { tree.descendants(it).contains(sel.ref) }) selection.value = null
+    }
+
+    /** Into or out of the map's detailed view (§2.87). */
+    fun setDetailed(on: Boolean) {
+        val s = state.value ?: return
+        viewModelScope.launch { prefs.setDetailed(s.baseKey, on) }
+    }
+
+    /** In the detailed view, [ref]'s box shows just its title, or all its text again. */
+    fun toggleTitleOnly(ref: ItemRef) {
+        val s = state.value?.takeIf { it.detailed } ?: return
+        viewModelScope.launch { prefs.updateView(s.viewKey) { keptOr(s, it).let { v -> v.copy(titleOnly = if (ref in v.titleOnly) v.titleOnly - ref else v.titleOnly + ref) } } }
+    }
+
+    /** In the detailed view, [ref]'s list folds to a count, or opens again. */
+    fun toggleList(ref: ItemRef) {
+        val s = state.value?.takeIf { it.detailed } ?: return
+        viewModelScope.launch { prefs.updateView(s.viewKey) { keptOr(s, it).let { v -> v.copy(listHidden = if (ref in v.listHidden) v.listHidden - ref else v.listHidden + ref) } } }
     }
 
     /** Back to the layout's own places in the view shown. */

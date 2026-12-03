@@ -14,11 +14,21 @@ import com.example.xcommandcenter.domain.MapStyles
 import com.example.xcommandcenter.domain.LineStyle
 import com.example.xcommandcenter.domain.LineWidth
 import com.example.xcommandcenter.domain.MapFilter
+import com.example.xcommandcenter.domain.MapViews
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 /** The map's Show panel (tabs and kinds of link left out, each kind of link's line style and width), dragged offsets and chosen layouts. */
-class MapPrefsRepository(private val context: Context) {
+class MapPrefsRepository(
+    private val context: Context,
+    /** Writes that must finish after the map is left (where it was looked at). */
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+) {
     private val typesKey = TYPES_KEY
     private val linksKey = LINKS_KEY
     private val stylesKey = STYLES_KEY
@@ -57,6 +67,27 @@ class MapPrefsRepository(private val context: Context) {
 
     suspend fun resetPositions(view: String) {
         context.settingsStore.edit { prefs -> prefs[positionsKey] = MapPositions.reset(prefs[positionsKey], view) }
+    }
+
+    /** How each view was left (see [MapViews]). */
+    val views: Flow<Map<String, MapViews.View>> = context.settingsStore.data.map { prefs -> MapViews.parse(prefs[VIEWS_KEY]) }
+
+    /** Changes [view]'s entry; [change] is given null when the view was never kept. */
+    suspend fun updateView(view: String, change: (MapViews.View?) -> MapViews.View) {
+        // Off the main thread: the store runs the change where it was asked from.
+        withContext(Dispatchers.IO) { context.settingsStore.edit { prefs -> prefs[VIEWS_KEY] = MapViews.update(prefs[VIEWS_KEY], view, change) } }
+    }
+
+    /** Keeps where [view] was looked at; finishes even if the map is closed meanwhile. */
+    fun saveCamera(view: String, camera: MapViews.Camera) {
+        scope.launch { updateView(view) { (it ?: MapViews.View()).copy(camera = camera) } }
+    }
+
+    /** The maps (by their normal view's key) last left in their detailed view. */
+    val detailed: Flow<Set<String>> = context.settingsStore.data.map { prefs -> prefs[DETAILED_KEY].orEmpty() }
+
+    suspend fun setDetailed(view: String, on: Boolean) {
+        withContext(Dispatchers.IO) { context.settingsStore.edit { prefs -> prefs[DETAILED_KEY] = prefs[DETAILED_KEY].orEmpty().let { if (on) it + view else it - view } } }
     }
 
     val filter: Flow<MapFilter> = context.settingsStore.data.map { prefs ->
@@ -117,6 +148,8 @@ class MapPrefsRepository(private val context: Context) {
         private val WIDTHS_KEY = stringSetPreferencesKey("map_line_widths")
         private val POSITIONS_KEY = stringSetPreferencesKey("map_positions")
         private val LAYOUTS_KEY = stringSetPreferencesKey("map_layouts")
+        private val VIEWS_KEY = stringSetPreferencesKey("map_views")
+        private val DETAILED_KEY = stringSetPreferencesKey("map_detailed")
 
         /** See [forgetIds][com.example.xcommandcenter.data.prefs.forgetIds]: what names labels or items goes. */
         fun forgetIds(prefs: MutablePreferences) {
@@ -124,6 +157,8 @@ class MapPrefsRepository(private val context: Context) {
             prefs[STYLES_KEY] = MapFilter.encodeStyles(MapFilter.parseStyles(prefs[STYLES_KEY]).filterKeys { !MapFilter.isLabel(it) })
             prefs[WIDTHS_KEY] = MapFilter.encodeWidths(MapFilter.parseWidths(prefs[WIDTHS_KEY]).filterKeys { !MapFilter.isLabel(it) })
             prefs.remove(POSITIONS_KEY)
+            prefs.remove(VIEWS_KEY)
+            prefs.remove(DETAILED_KEY)
             prefs[LAYOUTS_KEY] = MapStyles.wholeMapsOnly(prefs[LAYOUTS_KEY])
         }
     }

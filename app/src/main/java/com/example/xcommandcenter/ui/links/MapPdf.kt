@@ -265,14 +265,17 @@ internal object MapPdf {
         val foldW = fold?.let { max(FoldSize.value, it.size.width + FoldPad.value * 2) } ?: 0f
         val right = left + size.w - NodePadEnd.value - if (fold != null) foldW + FoldGap.value else 0f
         val textW = (right - x).toInt().coerceAtLeast(1)
+        val box = boxText(node, state, p.detail)
         val titleLayout = measurer.measure(
             node.entry.title, (if (root) styles.root else styles.title).copy(color = colors.text), TextOverflow.Ellipsis,
-            maxLines = p.detail.titleLines, constraints = Constraints(maxWidth = textW),
+            maxLines = box.titleLines, constraints = Constraints(maxWidth = textW),
         )
         drawText(titleLayout, topLeft = Offset(x, y))
-        explanationOf(node, state, p.detail)?.let {
-            val e = measurer.measure(it, styles.explain.copy(color = colors.subtle), TextOverflow.Ellipsis, maxLines = 2, constraints = Constraints(maxWidth = textW))
-            drawText(e, topLeft = Offset(x, y + titleLayout.size.height + ExplainGap.value))
+        var below2 = y + titleLayout.size.height
+        box.parts.forEach {
+            val e = measurer.measure(it, styles.explain.copy(color = colors.subtle), TextOverflow.Ellipsis, maxLines = box.partLines, constraints = Constraints(maxWidth = textW))
+            drawText(e, topLeft = Offset(x, below2 + ExplainGap.value))
+            below2 += ExplainGap.value + e.size.height
         }
         if (fold != null) {
             val h = max(FoldSize.value, fold.size.height.toFloat())

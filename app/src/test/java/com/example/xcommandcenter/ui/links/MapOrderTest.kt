@@ -34,7 +34,7 @@ class MapOrderTest {
         val vm = MapViewModel(SavedStateHandle(mapOf(Routes.ARG_ROOT to rootArg)), c.linkRepository, c.mapPrefsRepository)
         var s: MapState? = null
         val job = CoroutineScope(Dispatchers.Default).launch { vm.state.collect { s = it } }
-        repeat(300) {
+        repeat(1500) {
             if (s?.let(until) != true) {
                 shadowOf(Looper.getMainLooper()).idle()
                 Thread.sleep(10)

@@ -54,6 +54,8 @@ class MapLinksTest {
             val job = CoroutineScope(Dispatchers.Default).launch { vm.state.collect { s = it } }
             repeat(300) {
                 if (s?.edges?.any { it.label == "opposes" } != true) {
+                    // Everything opens with its top ideas folded (§2.87): open them, to see the link.
+                    if (s?.folded?.isNotEmpty() == true) vm.foldAll(fold = false)
                     shadowOf(Looper.getMainLooper()).idle()
                     Thread.sleep(10)
                 }

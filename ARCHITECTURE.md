@@ -1692,6 +1692,29 @@ tasks, plans and habits link to visions, principles and ideas.
 - What is being revised is not in the backup workbook; Delete everything clears it, an import
   keeps it (the same items come back with the same ids).
 
+### 2.87 Maps open as they were left, with side branches folded at first, and a detailed view
+
+- **Kept per view** (`domain/MapViews`, DataStore `map_views`): each map (Everything, or an item's
+  network, per mode) has a normal view and a detailed view (`MapViews.detailKey`), each with its own
+  folds, dragged positions (its own `MapPositions` key) and where it was looked at (the zoom and the
+  picture's point at the screen's middle, saved 0.4 s after the map stops moving, on the
+  repository's own scope so it lands after the map closes). `map_detailed` holds the maps last left
+  in their detailed view. Branch layouts, and the Show panel's choices, are shared by both views and
+  all maps; a new layout puts its branch back in its places in both views. Import and Delete
+  everything forget all of this, as they do dragged positions.
+- **The first time** a view opens (no entry yet), `MapViews.firstFolds` decides its folds, which are
+  then kept: on an item's map, its own branch is open and each item up the line above it shows with
+  its other branches folded; on Everything, the top items show, folded. A detailed view opened for
+  the first time starts from its normal view's folds. Opening from Tidy links' "Show on map" opens
+  the branches above what the finding is about.
+- **Detailed view** (the "Detailed view" chip above the map): `Detail.FULL`, at any zoom. Each box
+  shows its whole title, whole explanation and its list (`LinkRepository.details`, read only while
+  a detailed view is shown), up to 240 dp wide; the layout makes room. In an item's panel, "Title
+  only" cuts a box back to its title and "Hide list" folds its list to "List · N"; both are kept
+  with the detailed view. `boxText` decides a box's lines for the screen, its size and the PDF alike.
+- The map's settings writes run off the main thread: DataStore runs a change in the caller's
+  context, and one waiting on a stopped main thread would hold every later write.
+
 ## 3. Walkthrough: marking a habit done from the Habits tab
 
 The user taps the **"Done today"** check button on *Read 20 pages*.
@@ -1909,6 +1932,7 @@ ten `mipmap-*dpi/ic_launcher*.webp` images (replaced by the logo, §2.14).
 | `data/backup/WordOutline.kt`, `data/backup/IdeaImportPreview.kt`, `ui/idea/IdeaImportPreviewDialog.kt` | Ideas from a Word outline, and the preview shown before any import of ideas (§2.80). |
 | `domain/TextOutline.kt` | Lists typed into text, for turning a note's lists into ideas (§2.82). |
 | `domain/FoldAll.kt` | Which items Collapse all and Collapse all below fold (§2.84). |
+| `domain/MapViews.kt` | How each map's normal and detailed views were left, and what a map folds the first time (§2.87). |
 | `domain/Spaced.kt`, `data/entity/RevisionEntities.kt`, `data/dao/RevisionDao.kt`, `data/prefs/RevisionPrefsRepository.kt`, `data/repository/RevisionRepository.kt`, `ui/revise/`, `ui/home/ReviseTab.kt` | The Revise tab: sets, spaced repetition, and reading and recalling a set (§2.86). |
 | `data/bin/RecycleBin.kt`, `data/entity/BinEntryEntity.kt`, `data/dao/BinDao.kt`, `data/prefs/BinPrefsRepository.kt`, `ui/settings/BinScreen.kt` | The recycle bin, how long it keeps things, and its screen (§2.83). |
 | `ui/links/MapPdf.kt`, `ui/links/MapPdfButton.kt` | The map as a vector PDF, on one page or across pages, and its Save as PDF dialog (§2.81). |

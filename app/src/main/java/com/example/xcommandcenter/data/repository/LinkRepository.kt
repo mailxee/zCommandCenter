@@ -214,6 +214,13 @@ class LinkRepository(
         rows.associate { it.ref to it.text.replace(Regex("\\s+"), " ") }
     }
 
+    /** Every item's whole explanation and list, for the map's detailed view (§2.87). */
+    val details: Flow<Map<ItemRef, ItemDetail>> = combine(dao.observeFullExplanations(), dao.observeAllListLines()) { texts, lines ->
+        val lists = lines.groupBy({ it.ref }, { it.text })
+        val text = texts.associate { it.ref to it.text }
+        (text.keys + lists.keys).associateWith { ItemDetail(text[it].orEmpty(), lists[it].orEmpty()) }
+    }
+
     fun observeDetail(ref: ItemRef): Flow<ItemDetail> =
         combine(dao.observeExplanation(ref.type.name, ref.id), dao.observeList(ref.type.name, ref.id)) { text, list ->
             ItemDetail(text.orEmpty().trim(), list.filter { it.isNotBlank() })

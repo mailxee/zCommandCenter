@@ -185,6 +185,15 @@ fun MapScreen(
                         )
                     }
                     FilterChip(selected = root == null, onClick = viewModel::showEverything, label = { Text("Everything") })
+                    // Every open box with all its text (§2.87); each view keeps its own layout.
+                    if (s != null) {
+                        FilterChip(
+                            selected = s.detailed,
+                            onClick = { viewModel.setDetailed(!s.detailed) },
+                            label = { Text("Detailed view", maxLines = 1) },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_visibility), contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        )
+                    }
                     // What the Show panel leaves out here (it applies to every map, so it's easy to forget).
                     val hiddenHere = s?.let { st ->
                         st.linkKinds.filter { !it.shown }.map { it.name } + st.typesPresent.filter { !st.filter.shows(it) }.map { it.tabLabel }
@@ -230,7 +239,7 @@ fun MapScreen(
                     )
                     else -> MapCanvas(
                         s, selection, linkingFrom,
-                        remember(viewModel) { MapActions(viewModel::select, viewModel::tapNode, viewModel::moveNode, viewModel::toggleFold, viewModel::dropOn) },
+                        remember(viewModel) { MapActions(viewModel::select, viewModel::tapNode, viewModel::moveNode, viewModel::toggleFold, viewModel::dropOn, viewModel::cameraOf, viewModel::saveCamera) },
                         onView = { printView = it },
                     )
                 }
@@ -345,6 +354,14 @@ private fun NodePanel(node: MapNode, state: MapState, detail: ItemDetail?, viewM
                 TextButton(onClick = { viewModel.foldAll(fold = true, below = node.ref) }) { Text("Fold all below") }
             }
             if (state.belowCount(node.ref) > 0) TextButton(onClick = { viewModel.foldAll(fold = false, below = node.ref) }) { Text("Unfold all below") }
+            // In the detailed view a box can be cut back to its title, or its list folded (§2.87).
+            if (state.detailed) {
+                val titleOnly = node.ref in state.titleOnly
+                TextButton(onClick = { viewModel.toggleTitleOnly(node.ref) }) { Text(if (titleOnly) "Show all its text" else "Title only") }
+                if (!titleOnly && state.details[node.ref]?.list.orEmpty().isNotEmpty()) {
+                    TextButton(onClick = { viewModel.toggleList(node.ref) }) { Text(if (node.ref in state.listHidden) "Show list" else "Hide list") }
+                }
+            }
         }
         // How this item's branch is laid out, when it has one (the map's own item uses Layout above).
         // Not inside a By route branch, which places everything in it by its rows.

@@ -78,6 +78,11 @@ import com.example.xcommandcenter.ui.common.tabAccent
 import com.example.xcommandcenter.ui.common.tabIcon
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.example.xcommandcenter.domain.MapViews
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.rememberUpdatedState
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 import kotlin.math.max
@@ -93,6 +98,8 @@ internal enum class Detail(val label: String, val maxWidth: Dp, val titleLines: 
     FAR("One-line titles", 128.dp, 1),
     NORMAL("Full titles", 150.dp, 3),
     CLOSE("Titles and explanations", 196.dp, 3),
+    /** The detailed view (§2.87): all of each box's text and its list, at any zoom. */
+    FULL("Detailed", 240.dp, Int.MAX_VALUE),
     ;
 
     companion object {
@@ -138,6 +145,28 @@ internal class NodeStyles(val title: TextStyle, val root: TextStyle, val explain
 internal fun explanationOf(node: MapNode, state: MapState, detail: Detail): String? =
     if (detail != Detail.CLOSE) null else state.explanations[node.ref]?.let { if (node.entry.type == ItemType.QUOTE) "— $it" else it }
 
+/**
+ * What a box shows: its title in up to [titleLines] lines, then [parts] (its explanation, its list)
+ * in the smaller style, each in up to [partLines] lines.
+ */
+internal data class BoxText(val titleLines: Int, val parts: List<String>, val partLines: Int)
+
+internal fun boxText(node: MapNode, state: MapState, detail: Detail): BoxText = when {
+    detail != Detail.FULL -> BoxText(detail.titleLines, listOfNotNull(explanationOf(node, state, detail)), 2)
+    node.ref in state.titleOnly -> BoxText(Int.MAX_VALUE, emptyList(), 0)
+    else -> {
+        val d = state.details[node.ref]
+        val text = d?.explanation?.takeIf { it.isNotBlank() }?.let { if (node.entry.type == ItemType.QUOTE) "— $it" else it }
+        val list = d?.list.orEmpty()
+        val listPart = when {
+            list.isEmpty() -> null
+            node.ref in state.listHidden -> "List · ${list.size}"
+            else -> list.joinToString("\n") { "• $it" }
+        }
+        BoxText(Int.MAX_VALUE, listOfNotNull(text, listPart), Int.MAX_VALUE)
+    }
+}
+
 internal fun foldLabel(folded: Boolean, below: Int) = if (folded) "+" + (if (below > 99) "99+" else below.toString()) else "–"
 
 /** How many items a box can fold away: none for the item in the middle. */
@@ -157,14 +186,15 @@ internal fun measureNode(node: MapNode, state: MapState, detail: Detail, measure
         (if (node.otherMode) (SwapIcon + SwapGap).toPx() else 0f) + fold
     val textMax = (detail.maxWidth.toPx() - chrome).toInt().coerceAtLeast(1)
     val isRoot = node.ref == state.root?.ref
+    val box = boxText(node, state, detail)
     val title = measurer.measure(
         node.entry.title, if (isRoot) styles.root else styles.title, TextOverflow.Ellipsis,
-        maxLines = detail.titleLines, constraints = Constraints(maxWidth = textMax),
+        maxLines = box.titleLines, constraints = Constraints(maxWidth = textMax),
     )
     var textW = title.size.width.toFloat()
     var textH = title.size.height.toFloat()
-    explanationOf(node, state, detail)?.let {
-        val e = measurer.measure(it, styles.explain, TextOverflow.Ellipsis, maxLines = 2, constraints = Constraints(maxWidth = textMax))
+    box.parts.forEach {
+        val e = measurer.measure(it, styles.explain, TextOverflow.Ellipsis, maxLines = box.partLines, constraints = Constraints(maxWidth = textMax))
         textW = max(textW, e.size.width.toFloat())
         textH += ExplainGap.toPx() + e.size.height
     }
@@ -220,14 +250,14 @@ private data class MeasureKey(
     val root: Boolean,
     val otherMode: Boolean,
     val fold: String?,
-    val explanation: String?,
+    val box: BoxText,
     val detail: Detail,
 )
 
 private fun measureKey(node: MapNode, state: MapState, detail: Detail) = MeasureKey(
     node.entry.title, node.ref == state.root?.ref, node.otherMode,
     foldable(node, state).takeIf { it > 0 }?.let { foldLabel(node.ref in state.folded, it) },
-    explanationOf(node, state, detail), detail,
+    boxText(node, state, detail), detail,
 )
 
 private enum class Fit { OPEN, ALL }
@@ -251,6 +281,9 @@ internal class MapActions(
     val toggleFold: (ItemRef) -> Unit,
     /** An item dragged onto another (and how far, in dp), for putting it under or linking it. */
     val dropOn: (ItemRef, ItemRef, GraphLayout.Point) -> Unit = { _, _, _ -> },
+    /** Where a view was last looked at, and keeping where it is looked at now (§2.87). */
+    val cameraOf: suspend (String) -> MapViews.Camera? = { null },
+    val saveCamera: (String, MapViews.Camera) -> Unit = { _, _ -> },
 )
 
 /** A line's path, and points along it for its arrow, label and taps. */
@@ -488,8 +521,10 @@ internal fun MapCanvas(
     var viewport by remember { mutableStateOf(IntSize.Zero) }
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
-    // Read through derivedStateOf, so zooming recomposes only when the detail level changes.
-    val detail by remember { derivedStateOf { Detail.of(scale) } }
+    // Read through derivedStateOf, so zooming recomposes only when the detail level changes. The
+    // detailed view shows everything at any zoom.
+    val detailed by rememberUpdatedState(state.detailed)
+    val detail by remember { derivedStateOf { if (detailed) Detail.FULL else Detail.of(scale) } }
     val typography = MaterialTheme.typography
     val styles = remember(typography) {
         NodeStyles(
@@ -531,6 +566,18 @@ internal fun MapCanvas(
     var shown by remember { mutableStateOf<Placed?>(null) }
     val fitKey = listOf(viewport, state.root?.ref, state.top, state.viewKey, (state.nodes.map { it.ref } + state.foldHidden).toSet(), state.moved)
     var fitted by remember { mutableStateOf<List<Any?>?>(null) }
+    var restored by remember { mutableStateOf<String?>(null) }
+    // Where the map is looked at is kept a moment after it stops moving (§2.87): the zoom, and the
+    // point of the picture at the screen's middle.
+    LaunchedEffect(Unit) {
+        snapshotFlow { Triple(scale, offset, shown) }.collectLatest { (s, o, p) ->
+            if (p == null || viewport == IntSize.Zero || fit != null) return@collectLatest
+            delay(400)
+            val cx = (viewport.width / 2f - o.x) / (px * s) + p.originX
+            val cy = (viewport.height / 2f - o.y) / (px * s) + p.originY
+            actions.saveCamera(p.state.viewKey, MapViews.Camera(s, cx, cy))
+        }
+    }
     LaunchedEffect(fitKey) {
         if (viewport == IntSize.Zero) return@LaunchedEffect
         // Same view, unless positions were just reset: then the picture opens again.
@@ -554,7 +601,19 @@ internal fun MapCanvas(
         }
         when (fit) {
             Fit.OPEN -> {
-                if (p.detail != Detail.NORMAL) { scale = 1f; return@LaunchedEffect }
+                // A view opened before opens where it was left (§2.87).
+                if (restored != state.viewKey) {
+                    val cam = actions.cameraOf(state.viewKey)
+                    restored = state.viewKey
+                    if (cam != null) {
+                        scale = cam.scale.coerceIn(MIN_SCALE, MAX_SCALE)
+                        offset = Offset(vw / 2 - (cam.x - p.originX) * px * scale, vh / 2 - (cam.y - p.originY) * px * scale)
+                        fit = null
+                        shown = p
+                        return@LaunchedEffect
+                    }
+                }
+                if (p.detail != Detail.NORMAL && p.detail != Detail.FULL) { scale = 1f; return@LaunchedEffect }
                 when {
                     fitScale >= READABLE -> centre(min(fitScale, 1.15f))
                     state.top == MapStyle.FREE || state.top == MapStyle.RINGS -> {
@@ -572,6 +631,7 @@ internal fun MapCanvas(
                 fit = null
             }
             Fit.ALL -> when {
+                p.detail == Detail.FULL -> { centre(min(fitScale, 1.15f).coerceAtLeast(MIN_SCALE)); fit = null }
                 p.detail == Detail.CLOSE -> { scale = 1f; return@LaunchedEffect }
                 p.detail == Detail.NORMAL && fitScale >= FAR_BELOW -> { centre(min(fitScale, 1.15f)); fit = null }
                 // Too big at full titles: try again with one-line titles.
@@ -829,10 +889,11 @@ private fun NodeBox(
             )
             Spacer(Modifier.width(NodeIconGap))
             Column(Modifier.weight(1f)) {
-                Text(node.entry.title, style = if (root) styles.root else styles.title, maxLines = detail.titleLines, overflow = TextOverflow.Ellipsis)
-                explanationOf(node, state, detail)?.let {
+                val box = boxText(node, state, detail)
+                Text(node.entry.title, style = if (root) styles.root else styles.title, maxLines = box.titleLines, overflow = TextOverflow.Ellipsis)
+                box.parts.forEach {
                     Spacer(Modifier.height(ExplainGap))
-                    Text(it, style = styles.explain, color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(it, style = styles.explain, color = colors.onSurfaceVariant, maxLines = box.partLines, overflow = TextOverflow.Ellipsis)
                 }
             }
             if (below > 0) {

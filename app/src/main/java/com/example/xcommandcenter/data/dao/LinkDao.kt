@@ -218,4 +218,35 @@ interface LinkDao {
         """,
     )
     fun observeList(typeName: String, id: Long): Flow<List<String>>
+
+    /** Every item's whole explanation, for the map's detailed view (§2.87). Items without one are left out. */
+    @Query(
+        """
+        SELECT type, id, text FROM (
+            SELECT 'TASK' AS type, id, TRIM(description) AS text FROM tasks
+            UNION ALL SELECT 'HABIT', id, TRIM(notes) FROM habits
+            UNION ALL SELECT 'PLAN', id, TRIM(description) FROM plans
+            UNION ALL SELECT 'NOTE', id, TRIM(body) FROM notes
+            UNION ALL SELECT 'BOOK', id, TRIM(description) FROM books
+            UNION ALL SELECT 'QUOTE', id, TRIM(author || CASE WHEN TRIM(author) <> '' AND TRIM(source) <> '' THEN ', ' ELSE '' END || source) FROM quotes
+            UNION ALL SELECT 'BLOCK', id, TRIM(notes) FROM blocks
+            UNION ALL SELECT 'PERSON', id, TRIM(bio) FROM people
+            UNION ALL SELECT 'IDEA', id, TRIM(body) FROM ideas
+        ) WHERE text <> ''
+        """,
+    )
+    fun observeFullExplanations(): Flow<List<ItemText>>
+
+    /** Every item's list lines in order (as [observeList] picks them), for the map's detailed view. */
+    @Query(
+        """
+        SELECT type, id, text FROM (
+            SELECT 'TASK' AS type, taskId AS id, text, position FROM checklist_items
+            UNION ALL SELECT 'NOTE', noteId, text, position FROM note_list_items
+            UNION ALL SELECT 'IDEA', ideaId, text, position FROM idea_list_items
+            UNION ALL SELECT 'PERSON', personId, text, position FROM person_items
+        ) WHERE TRIM(text) <> '' ORDER BY type, id, position
+        """,
+    )
+    fun observeAllListLines(): Flow<List<ItemText>>
 }
