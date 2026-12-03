@@ -6,6 +6,8 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.LaunchedEffect
 import android.widget.Toast
+import com.example.xcommandcenter.ui.revise.RevisionMenuItem
+import com.example.xcommandcenter.ui.revise.rememberRevisionToggle
 import com.example.xcommandcenter.ui.common.XLSX_MIME
 import androidx.compose.material3.DropdownMenuItem
 import androidx.activity.result.contract.ActivityResultContracts
@@ -89,6 +91,7 @@ fun IdeaDetailScreen(
     val parent = all.firstOrNull { it.id == idea.parentId }
     val children = if (id == 0L) emptyList() else all.filter { it.parentId == id }
     var turningIntoNote by rememberSaveable { mutableStateOf(false) }
+    val revision = rememberRevisionToggle()
     val context = LocalContext.current
     LaunchedEffect(viewModel.turnedInto) {
         viewModel.turnedInto?.let { note ->
@@ -115,6 +118,7 @@ fun IdeaDetailScreen(
                 onClick = { close(); exportLauncher.launch(viewModel.networkFileName()) },
             )
             DropdownMenuItem(text = { Text("Turn into note") }, onClick = { close(); turningIntoNote = true })
+            RevisionMenuItem(revision, ItemRef(ItemType.IDEA, id), idea.title, close)
         },
     ) {
         SectionTitle("Kind")

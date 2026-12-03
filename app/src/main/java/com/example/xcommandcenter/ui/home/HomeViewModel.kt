@@ -3,6 +3,9 @@ package com.example.xcommandcenter.ui.home
 import com.example.xcommandcenter.ui.common.LinksFold
 import com.example.xcommandcenter.domain.FoldAll
 import com.example.xcommandcenter.data.bin.RecycleBin
+import com.example.xcommandcenter.data.repository.RevisionRepository
+import com.example.xcommandcenter.data.prefs.RevisionPrefsRepository
+import com.example.xcommandcenter.ui.revise.RevisionToggle
 import com.example.xcommandcenter.data.entity.BinEntryEntity
 import com.example.xcommandcenter.data.entity.HabitEntity
 import com.example.xcommandcenter.domain.HabitCategory
@@ -378,6 +381,24 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                 else -> Unit
             }
         }
+    }
+
+    // The Revise tab (§2.86).
+    val revisionToggle = RevisionToggle(container.revisionRepository, viewModelScope)
+    val revisionSets: StateFlow<List<RevisionRepository.SetSummary>> = container.revisionRepository.observeSets()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val revisionToday: StateFlow<RevisionRepository.Today?> = container.revisionRepository.observeToday()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val newPerDay: StateFlow<Int> = container.revisionRepository.newPerDay
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RevisionPrefsRepository.DEFAULT)
+
+    fun setNewPerDay(n: Int) {
+        viewModelScope.launch { container.revisionRepository.setNewPerDay(n) }
+    }
+
+    /** Brings each set's cards up to date with ideas added or moved since. */
+    fun syncRevision() {
+        viewModelScope.launch { container.revisionRepository.sync() }
     }
 
     /** Opens or closes the linked items on every card at once; each card can still be toggled. */

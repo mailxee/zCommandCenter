@@ -427,6 +427,7 @@ private fun PlanTaskRow(
 @Composable
 fun NotesTab(viewModel: HomeViewModel, onOpen: (ItemRef) -> Unit, controls: Boolean) {
     val notes by viewModel.notes.collectAsStateWithLifecycle()
+    val revising by viewModel.revisionToggle.roots.collectAsStateWithLifecycle()
     val listCounts by viewModel.noteListCounts.collectAsStateWithLifecycle()
     val links by viewModel.linksByOwner.collectAsStateWithLifecycle()
     val tagFilter by viewModel.tagFilter.collectAsStateWithLifecycle()
@@ -452,6 +453,7 @@ fun NotesTab(viewModel: HomeViewModel, onOpen: (ItemRef) -> Unit, controls: Bool
                     links = links[ref].orEmpty(),
                     tags = tagFilter.tagsOf(ref),
                     onLongClick = { viewModel.showNetwork(ref) },
+                    actions = listOf(revisionAction(viewModel, revising, ref, note.title.ifBlank { "This note" })),
                     reminder = viewModel.reminderOf(ref),
                     onClick = { onOpen(ref) },
                     trailing = dragHandleIf(movable, index, rows.size, { viewModel.move(ItemType.NOTE, note.id, it) }) {
@@ -568,6 +570,7 @@ fun PeopleTab(viewModel: HomeViewModel, onOpen: (ItemRef) -> Unit, controls: Boo
 @Composable
 fun IdeasTab(viewModel: HomeViewModel, onOpen: (ItemRef) -> Unit, controls: Boolean) {
     val rows by viewModel.ideaTree.collectAsStateWithLifecycle()
+    val revising by viewModel.revisionToggle.roots.collectAsStateWithLifecycle()
     val links by viewModel.linksByOwner.collectAsStateWithLifecycle()
     val tagFilter by viewModel.tagFilter.collectAsStateWithLifecycle()
     val kinds by viewModel.ideaKinds.collectAsStateWithLifecycle()
@@ -617,7 +620,8 @@ fun IdeasTab(viewModel: HomeViewModel, onOpen: (ItemRef) -> Unit, controls: Bool
                         links = links[ref].orEmpty(),
                         tags = tagFilter.tagsOf(ref),
                         onLongClick = { viewModel.showNetwork(ref) },
-                        actions = if (row.childCount > 0) foldActions(viewModel, ItemType.IDEA, idea.id) else emptyList(),
+                        actions = (if (row.childCount > 0) foldActions(viewModel, ItemType.IDEA, idea.id) else emptyList()) +
+                            revisionAction(viewModel, revising, ref, idea.title),
                         reminder = viewModel.reminderOf(ref),
                         onClick = { onOpen(ref) },
                         shape = shape,
@@ -861,3 +865,8 @@ private fun foldActions(viewModel: HomeViewModel, type: ItemType, id: Long) = li
     CardAction("Expand all below") { viewModel.foldAll(type, collapse = false, below = id) },
     CardAction("Collapse all below") { viewModel.foldAll(type, collapse = true, below = id) },
 )
+
+/** Puts an idea or note into revision, or takes it out (§2.86). [revising] is every set's root. */
+private fun revisionAction(viewModel: HomeViewModel, revising: Map<ItemRef, Long>, ref: ItemRef, title: String) =
+    if (ref in revising) CardAction("Remove from revision") { viewModel.revisionToggle.remove(ref) }
+    else CardAction("Add to revision") { viewModel.revisionToggle.add(ref, title) }

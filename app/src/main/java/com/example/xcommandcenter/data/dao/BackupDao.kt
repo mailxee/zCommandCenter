@@ -117,6 +117,9 @@ interface BackupDao {
     @Query("DELETE FROM person_items") suspend fun deletePersonItems()
     @Query("DELETE FROM people") suspend fun deletePeople()
     @Query("DELETE FROM ideas") suspend fun deleteIdeas()
+    @Query("DELETE FROM revision_sets") suspend fun deleteRevisionSets()
+    @Query("DELETE FROM revision_cards") suspend fun deleteRevisionCards()
+
     @Query("DELETE FROM bin")
     suspend fun deleteBin()
 
@@ -158,6 +161,9 @@ interface BackupDao {
         // The glossary and the labels are settings, which "Delete everything" resets too.
         deleteGlossary()
         deleteLinkLabels()
+        // What is being revised goes too; an import keeps it, for the same items come back with the same ids.
+        deleteRevisionSets()
+        deleteRevisionCards()
         insertLinkLabels(LinkLabels.defaults.mapIndexed { i, l -> LinkLabelEntity(key = l.key, forward = l.forward, backward = l.backward, sortOrder = i) })
         insertSchedules(listOf(ScheduleEntity(id = 1, name = AppDatabase.FIRST_SCHEDULE)))
     }

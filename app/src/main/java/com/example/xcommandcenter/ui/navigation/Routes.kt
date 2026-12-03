@@ -10,6 +10,13 @@ object Routes {
     const val GLOSSARY = "glossary"
     const val BIN = "bin"
 
+    /** Revising (§2.86): set [ARG_SET] (0 for every set's review) in mode [ARG_MODE] (READ, RECALL or BOOK). */
+    const val ARG_SET = "set"
+    const val ARG_MODE = "mode"
+    const val REVISE = "revise?$ARG_SET={$ARG_SET}&$ARG_MODE={$ARG_MODE}"
+
+    fun revise(setId: Long, mode: String): String = "revise?$ARG_SET=$setId&$ARG_MODE=$mode"
+
     /** The map of links and Tidy links; [ARG_ROOT] is an item as "TYPE:id", empty for every network. */
     const val ARG_ROOT = "root"
     /** A Tidy links finding to select on the map, by its key. */

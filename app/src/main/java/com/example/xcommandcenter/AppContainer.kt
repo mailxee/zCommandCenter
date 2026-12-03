@@ -7,6 +7,8 @@ import com.example.xcommandcenter.data.prefs.ModeRepository
 import com.example.xcommandcenter.data.prefs.MapPrefsRepository
 import com.example.xcommandcenter.data.repository.GlossaryRepository
 import android.content.Context
+import com.example.xcommandcenter.data.prefs.RevisionPrefsRepository
+import com.example.xcommandcenter.data.repository.RevisionRepository
 import com.example.xcommandcenter.data.bin.RecycleBin
 import com.example.xcommandcenter.data.prefs.BinPrefsRepository
 import com.example.xcommandcenter.data.backup.BackupRepository
@@ -78,6 +80,8 @@ class AppContainer(context: Context) {
     val blockRepository = BlockRepository(database.blockDao(), reminderRepository, bin = recycleBin)
     val personRepository = PersonRepository(database.personDao(), reminderRepository, bin = recycleBin)
     val ideaRepository = IdeaRepository(database.ideaDao(), noteRepository, reminderRepository, database, bin = recycleBin)
+    val revisionPrefsRepository = RevisionPrefsRepository(context)
+    val revisionRepository = RevisionRepository(database.revisionDao(), database.ideaDao(), database.noteDao(), revisionPrefsRepository)
     val glossaryRepository = GlossaryRepository(database.glossaryDao())
     val itemCardSource = ItemCardSource(
         taskRepository, habitRepository, planRepository, noteRepository, bookRepository, quoteRepository,

@@ -1660,6 +1660,38 @@ tasks, plans and habits link to visions, principles and ideas.
   and the idea and everything under it go to the recycle bin as one entry, with no Undo snackbar
   (restoring it brings the ideas back beside the note). The note's page opens with a toast.
 
+### 2.86 The Revise tab: reading sets of ideas and spaced repetition
+
+- **Sets.** An idea (with the ideas under it, or alone) or a note is added to revision from its
+  page's ⋮ or its card's long-press menu ("Add to revision" / "Remove from revision"); an idea with
+  ideas under it asks whether they come too (`RevisionToggle`, `AddToRevisionDialog`). A set is a
+  root (`revision_sets`, version 18); its members are worked out live, so ideas added under it later
+  join it, and ideas moved out leave it.
+- **Cards.** Each idea or note in any set has one card (`revision_cards`, unique per item) with the
+  SM-2 state of `domain/Spaced.kt`: gap in days, ease (2.5 to start, at least 1.3), reviews in a row
+  remembered and times forgotten. Again comes back in 10 minutes (at the end of the review); Hard,
+  Good and Easy set the next gap, shown under each button. New cards come in a few a day ("New
+  ideas per day" in the tab's ⋮: 3, 5, 10, 20 or 50, default 5), across all sets in reading order.
+  `RevisionRepository.sync` gives new members cards and drops the cards of items that left every
+  set; a card whose item is gone (perhaps in the recycle bin) is kept, so its progress returns
+  with it. A note is one card; its text's points and list items are places to read, not cards.
+- **The tab** is the last of Think mode's tabs, outside `ItemType` (`REVISE_TAB` in the remembered
+  selection): today's card (due, new, reviewed today, streak, Start review) and a card per set
+  with a ring for the share revised, what is due, and when it was last revised. A set opens to
+  Read; pressing and holding offers Review what is due and Remove from revision. Search, filters,
+  Reorder and the add button are hidden there.
+- **`RevisionScreen`** (route `revise?set=&mode=`; set 0 is today's review across sets) shows one
+  idea per screen, in full: its kind, title, explanation and list, the ideas under it and its
+  linked items. ↑ and ↓ (or pulling past the ends of the page) go between levels, ← and → (or a
+  swipe) between ideas side by side, Next walks the reading order; the breadcrumb and the outline
+  drawer (✓ revised today, ● due) jump anywhere. A linked idea or note in the set jumps to its
+  place with a "Back to …" pill; anything else opens as a summary in a sheet, with Open, Back to
+  reading and its own links, which stack and unwind. **Recall** shows only the title (with the
+  breadcrumb, but not what is under it or linked) until Show answer, then the four ratings.
+  **Book** shows the set as one indented page with sections that fold.
+- What is being revised is not in the backup workbook; Delete everything clears it, an import
+  keeps it (the same items come back with the same ids).
+
 ## 3. Walkthrough: marking a habit done from the Habits tab
 
 The user taps the **"Done today"** check button on *Read 20 pages*.
@@ -1877,6 +1909,7 @@ ten `mipmap-*dpi/ic_launcher*.webp` images (replaced by the logo, §2.14).
 | `data/backup/WordOutline.kt`, `data/backup/IdeaImportPreview.kt`, `ui/idea/IdeaImportPreviewDialog.kt` | Ideas from a Word outline, and the preview shown before any import of ideas (§2.80). |
 | `domain/TextOutline.kt` | Lists typed into text, for turning a note's lists into ideas (§2.82). |
 | `domain/FoldAll.kt` | Which items Collapse all and Collapse all below fold (§2.84). |
+| `domain/Spaced.kt`, `data/entity/RevisionEntities.kt`, `data/dao/RevisionDao.kt`, `data/prefs/RevisionPrefsRepository.kt`, `data/repository/RevisionRepository.kt`, `ui/revise/`, `ui/home/ReviseTab.kt` | The Revise tab: sets, spaced repetition, and reading and recalling a set (§2.86). |
 | `data/bin/RecycleBin.kt`, `data/entity/BinEntryEntity.kt`, `data/dao/BinDao.kt`, `data/prefs/BinPrefsRepository.kt`, `ui/settings/BinScreen.kt` | The recycle bin, how long it keeps things, and its screen (§2.83). |
 | `ui/links/MapPdf.kt`, `ui/links/MapPdfButton.kt` | The map as a vector PDF, on one page or across pages, and its Save as PDF dialog (§2.81). |
 | `data/db/GoalsToVisions.kt`, `data/backup/LegacyGoals.kt` | Goals become visions: the version 16 upgrade, and older workbooks on import (§2.77). |

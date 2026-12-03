@@ -1,6 +1,9 @@
 package com.example.xcommandcenter.ui.note
 
 import android.widget.Toast
+import com.example.xcommandcenter.domain.ItemType
+import com.example.xcommandcenter.ui.revise.RevisionMenuItem
+import com.example.xcommandcenter.ui.revise.rememberRevisionToggle
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -63,6 +66,7 @@ fun NoteDetailScreen(
     var choosingKind by rememberSaveable { mutableStateOf(false) }
     var listAsIdeas by rememberSaveable { mutableStateOf(true) }
     var textListsAsIdeas by rememberSaveable { mutableStateOf(true) }
+    val revision = rememberRevisionToggle()
     val context = LocalContext.current
     LaunchedEffect(viewModel.turnedInto) {
         viewModel.turnedInto?.let { idea ->
@@ -78,6 +82,9 @@ fun NoteDetailScreen(
         onBack = onBack,
         onSave = viewModel::save,
         onDelete = if (id == 0L) null else viewModel::delete,
+        menu = if (id == 0L) null else { close ->
+            RevisionMenuItem(revision, ItemRef(ItemType.NOTE, id), note.title.ifBlank { "This note" }, close)
+        },
     ) {
         OutlinedTextField(
             value = note.title,

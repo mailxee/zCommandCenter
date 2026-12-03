@@ -113,6 +113,7 @@ import com.example.xcommandcenter.ui.common.kindIcon
 import com.example.xcommandcenter.ui.common.kindColor
 import com.example.xcommandcenter.domain.IdeaKind
 import com.example.xcommandcenter.domain.IdeaKindFilter
+import com.example.xcommandcenter.ui.revise.AddToRevisionDialog
 
 @Composable
 fun HomeScreen(
@@ -122,6 +123,8 @@ fun HomeScreen(
     onSettings: () -> Unit,
     /** Opens the map of links: the shown network's, or every network (null). */
     onMap: (ItemRef?) -> Unit = {},
+    /** Opens a revision set (0 for every set's review), in Recall when [recall], else to read. */
+    onRevise: (setId: Long, recall: Boolean) -> Unit = { _, _ -> },
     viewModel: HomeViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
     val order by viewModel.shownTabs.collectAsStateWithLifecycle()
@@ -134,6 +137,8 @@ fun HomeScreen(
     var selectedThink by rememberSaveable { mutableStateOf<String?>(null) }
     val selectedName = if (mode == AppMode.DO) selectedDo else selectedThink
     val selected = order.firstOrNull { it.name == selectedName } ?: order.first()
+    // The Revise tab stands after Think mode's tabs; it is not an item type (§2.86).
+    val revising = mode == AppMode.THINK && selectedThink == REVISE_TAB
     val reorder by viewModel.reorderMode.collectAsStateWithLifecycle()
     val counts by viewModel.tabCounts.collectAsStateWithLifecycle()
     val open: (ItemRef) -> Unit = onOpen
@@ -199,7 +204,14 @@ fun HomeScreen(
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val fabExpanded = scrollBehavior.state.collapsedFraction < 0.5f
     var showFilters by rememberSaveable { mutableStateOf(false) }
-    val accent = tabAccent(selected)
+    val accent = if (revising) reviseAccent() else tabAccent(selected)
+    val revisionToday by viewModel.revisionToday.collectAsStateWithLifecycle()
+    viewModel.revisionToggle.done?.let { text ->
+        LaunchedEffect(text) {
+            snackbar.showSnackbar(text, duration = SnackbarDuration.Short)
+            viewModel.revisionToggle.done = null
+        }
+    }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -213,7 +225,7 @@ fun HomeScreen(
                         IconButton(onClick = { viewModel.setReorderMode(false) }) {
                             Icon(painterResource(R.drawable.ic_check), contentDescription = "Done reordering")
                         }
-                    } else if (selected != ItemType.BLOCK) {
+                    } else if (selected != ItemType.BLOCK && !revising) {
                         // Blocks are ordered by their times, so the Schedule tab has nothing to reorder.
                         IconButton(
                             onClick = {
@@ -241,6 +253,10 @@ fun HomeScreen(
                                 Icon(painterResource(R.drawable.ic_more_vert), contentDescription = "More")
                             }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                if (revising) {
+                                    ReviseMenuItems(viewModel) { menu = false }
+                                    return@DropdownMenu
+                                }
                                 // Every tree folds at once, and every card's linked items open or close (§2.84).
                                 if (selected == ItemType.PLAN || selected == ItemType.IDEA) {
                                     DropdownMenuItem(text = { Text("Expand all") }, onClick = { menu = false; viewModel.foldAll(selected, collapse = false) })
@@ -270,7 +286,8 @@ fun HomeScreen(
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
-        floatingActionButton = {
+        floatingActionButton = fab@{
+            if (revising) return@fab
             val label = "New ${selected.singular.lowercase()}"
             ExtendedFloatingActionButton(
                 onClick = { onCreate(selected) },
@@ -286,12 +303,12 @@ fun HomeScreen(
         Column(Modifier.fillMaxSize().padding(padding)) {
             // Narrow tabs, so the first five fit on a phone without scrolling.
             PrimaryScrollableTabRow(
-                selectedTabIndex = order.indexOf(selected),
+                selectedTabIndex = if (revising) order.size else order.indexOf(selected),
                 edgePadding = 4.dp,
                 minTabWidth = 0.dp,
                 indicator = {
                     TabRowDefaults.PrimaryIndicator(
-                        Modifier.tabIndicatorOffset(order.indexOf(selected), matchContentSize = true),
+                        Modifier.tabIndicatorOffset(if (revising) order.size else order.indexOf(selected), matchContentSize = true),
                         width = Dp.Unspecified,
                         color = accent,
                     )
@@ -306,10 +323,17 @@ fun HomeScreen(
                             if (reorder && tab in priorityTabs) viewModel.setPrioritySort(tab, PrioritySort.CUSTOM)
                         },
                     ) {
-                        TabLabel(tab, counts[tab], tab == selected)
+                        TabLabel(tab, counts[tab], tab == selected && !revising)
                     }
                 }
+                if (mode == AppMode.THINK) {
+                    Tab(
+                        selected = revising,
+                        onClick = { selectedThink = REVISE_TAB; viewModel.setReorderMode(false) },
+                    ) { ReviseTabLabel(revising, revisionToday?.total) }
+                }
             }
+            if (!revising) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(start = 12.dp, end = 8.dp, top = 8.dp),
@@ -321,14 +345,16 @@ fun HomeScreen(
             AnimatedVisibility(visible = showFilters) {
                 TagFilterBar(viewModel, selected)
             }
+            }
             val terms by viewModel.terms.collectAsStateWithLifecycle()
             CompositionLocalProvider(LocalCreateItem provides onCreate, LocalTerms provides terms, LocalLinksFold provides viewModel.linksFold) {
                 AnimatedContent(
-                    targetState = selected,
+                    targetState = selected.takeUnless { revising },
                     transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(90)) },
                     label = "tab",
                 ) { tab ->
                     when (tab) {
+                        null -> ReviseTab(viewModel, onRevise)
                         ItemType.TASK -> TasksTab(viewModel, open, showFilters)
                         ItemType.HABIT -> HabitsTab(viewModel, open, showFilters)
                         ItemType.PLAN -> PlansTab(viewModel, open, showFilters)
@@ -344,6 +370,8 @@ fun HomeScreen(
             }
         }
     }
+
+    AddToRevisionDialog(viewModel.revisionToggle)
 
     viewModel.importPreview?.let { preview ->
         val ideas by viewModel.allIdeas.collectAsStateWithLifecycle()

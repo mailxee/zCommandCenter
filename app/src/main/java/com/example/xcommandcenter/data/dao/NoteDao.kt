@@ -19,6 +19,9 @@ interface NoteDao : ItemCleanup {
     @Query("SELECT * FROM notes WHERE id = :id")
     suspend fun get(id: Long): NoteEntity?
 
+    @Query("SELECT * FROM notes")
+    suspend fun getAll(): List<NoteEntity>
+
     /** The sortOrder for a new item: ahead of every other one, as this tab lists newest first. */
     @Query("SELECT COALESCE(MIN(sortOrder) - 1, 0) FROM notes")
     suspend fun newSortOrder(): Int

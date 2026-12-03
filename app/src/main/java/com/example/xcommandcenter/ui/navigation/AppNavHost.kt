@@ -2,6 +2,7 @@ package com.example.xcommandcenter.ui.navigation
 
 import com.example.xcommandcenter.ui.person.PersonDetailScreen
 import com.example.xcommandcenter.ui.idea.IdeaDetailScreen
+import com.example.xcommandcenter.ui.revise.RevisionScreen
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.navigation.NavHostController
@@ -64,7 +65,17 @@ fun AppNavHost(
                 onCreateBlock = { minute -> navController.navigate(Routes.newBlock(minute)) },
                 onSettings = { navController.navigate(Routes.SETTINGS) },
                 onMap = { root -> navController.navigate(Routes.map(root)) },
+                onRevise = { setId, recall -> navController.navigate(Routes.revise(setId, if (recall) "RECALL" else "READ")) },
             )
+        }
+        composable(
+            Routes.REVISE,
+            arguments = listOf(
+                navArgument(Routes.ARG_SET) { type = NavType.LongType; defaultValue = 0L },
+                navArgument(Routes.ARG_MODE) { type = NavType.StringType; defaultValue = "READ" },
+            ),
+        ) {
+            RevisionScreen(onBack = back, onOpen = open)
         }
         composable(Routes.SETTINGS) {
             SettingsScreen(
