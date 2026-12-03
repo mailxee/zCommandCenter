@@ -1700,7 +1700,7 @@ tasks, plans and habits link to visions, principles and ideas.
   picture's point at the screen's middle, saved 0.4 s after the map stops moving, on the
   repository's own scope so it lands after the map closes). `map_detailed` holds the maps last left
   in their detailed view. Branch layouts, and the Show panel's choices, are shared by both views and
-  all maps; a new layout puts its branch back in its places in both views. Import and Delete
+  all maps; each layout keeps its own dragged places (§2.88). Import and Delete
   everything forget all of this, as they do dragged positions.
 - **The first time** a view opens (no entry yet), `MapViews.firstFolds` decides its folds, which are
   then kept: on an item's map, its own branch is open and each item up the line above it shows with
@@ -1714,6 +1714,17 @@ tasks, plans and habits link to visions, principles and ideas.
   with the detailed view. `boxText` decides a box's lines for the screen, its size and the PDF alike.
 - The map's settings writes run off the main thread: DataStore runs a change in the caller's
   context, and one waiting on a stopped main thread would hold every later write.
+
+### 2.88 Each layout keeps its own dragged places
+
+- An item's dragged offset is kept under the layout its branch follows (`MapState.styleOf`:
+  its own, the nearest chosen above, or the map's), as `view@LAYOUT` in `MapPositions`
+  (`styledKey`, `moveStyled`, `resolve`). Switching a branch to another layout shows that layout's
+  places (none at first); switching back finds the old ones. Changing a layout no longer forgets.
+- Offsets kept before this (plain `view` keys) count for whichever layout an item has until its
+  branch's layout next changes; then `MapPositions.pin` files them under the layout they were made in.
+- **Reset positions** clears only the layouts shown (`forgetStyled`); other layouts keep theirs.
+  Normal and detailed views keep theirs apart as before (§2.87).
 
 ## 3. Walkthrough: marking a habit done from the Habits tab
 

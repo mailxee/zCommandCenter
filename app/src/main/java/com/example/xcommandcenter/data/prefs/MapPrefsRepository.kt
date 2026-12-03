@@ -53,21 +53,36 @@ class MapPrefsRepository(
         context.settingsStore.edit { prefs -> prefs[mapStylesKey] = MapStyles.set(prefs[mapStylesKey], mode, ref, style) }
     }
 
-    suspend fun forget(view: String, refs: Collection<ItemRef>) {
-        context.settingsStore.edit { prefs -> prefs[positionsKey] = MapPositions.forget(prefs[positionsKey], view, refs) }
-    }
 
     /** How far items were dragged, per view (see [MapPositions]). */
     val positions: Flow<Map<String, Map<ItemRef, GraphLayout.Point>>> =
         context.settingsStore.data.map { prefs -> MapPositions.parse(prefs[positionsKey]) }
 
+    /** Keeps [ref]'s offset in [view] for [style], each layout keeping its own (§2.88). */
+    suspend fun move(view: String, style: MapStyle, ref: ItemRef, point: GraphLayout.Point) {
+        withContext(Dispatchers.IO) {
+            context.settingsStore.edit { prefs -> prefs[positionsKey] = MapPositions.moveStyled(prefs[positionsKey], view, style, ref, point) }
+        }
+    }
+
+    /** Before a branch changes layout: offsets kept from before layouts kept their own stay with the layout they were made in. */
+    suspend fun pin(views: List<String>, styleOf: (ItemRef) -> MapStyle?) {
+        withContext(Dispatchers.IO) {
+            context.settingsStore.edit { prefs -> views.forEach { v -> prefs[positionsKey] = MapPositions.pin(prefs[positionsKey], v, styleOf) } }
+        }
+    }
+
+    /** [refs] back to their layouts' places in [view], for the layouts they have now. */
+    suspend fun resetPositions(view: String, refs: Collection<ItemRef>, styleOf: (ItemRef) -> MapStyle) {
+        withContext(Dispatchers.IO) {
+            context.settingsStore.edit { prefs -> prefs[positionsKey] = MapPositions.forgetStyled(prefs[positionsKey], view, refs, styleOf) }
+        }
+    }
+
     suspend fun move(view: String, ref: ItemRef, point: GraphLayout.Point) {
         context.settingsStore.edit { prefs -> prefs[positionsKey] = MapPositions.move(prefs[positionsKey], view, ref, point) }
     }
 
-    suspend fun resetPositions(view: String) {
-        context.settingsStore.edit { prefs -> prefs[positionsKey] = MapPositions.reset(prefs[positionsKey], view) }
-    }
 
     /** How each view was left (see [MapViews]). */
     val views: Flow<Map<String, MapViews.View>> = context.settingsStore.data.map { prefs -> MapViews.parse(prefs[VIEWS_KEY]) }

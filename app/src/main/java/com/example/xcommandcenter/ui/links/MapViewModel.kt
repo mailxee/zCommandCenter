@@ -155,6 +155,12 @@ data class MapState(
     fun shownChildren(ref: ItemRef): List<ItemRef> =
         if (ref in folded) emptyList() else tree.children[ref].orEmpty().filter { it in byRef }
 
+    /** The layout [ref]'s branch follows: its own, or the nearest one chosen above, or the map's. */
+    fun styleOf(ref: ItemRef): MapStyle = chosen[ref] ?: inheritedStyle(ref)
+
+    /** Every item in the tree, folded away or not. */
+    val inTree: Set<ItemRef> get() = tree.roots.toSet() + tree.parent.keys
+
     /** The layout [ref]'s branch follows when none is chosen for it: the nearest one chosen above, or the map's. */
     fun inheritedStyle(ref: ItemRef): MapStyle {
         var at = tree.parent[ref]
@@ -227,6 +233,9 @@ class MapViewModel(savedState: SavedStateHandle, private val links: LinkReposito
     /** Whole explanations and lists, read only while a detailed view is shown. */
     private val details = where.map { it.second }.distinctUntilChanged().flatMapLatest { on -> if (on) links.details else flowOf(emptyMap()) }
 
+    /** The views whose first folds this map has kept. */
+    private val firstKept: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
+
     /** Views without where they were looked at, which changes as the map moves and needs no new picture. */
     private val kept = prefs.views.map { all -> all.mapValues { it.value.copy(camera = null) } }.distinctUntilChanged()
 
@@ -239,12 +248,18 @@ class MapViewModel(savedState: SavedStateHandle, private val links: LinkReposito
         // A detailed view opened for the first time starts with what its normal view folds.
         val fromBase = if (detailed && view !in kept) kept[base]?.folded else null
         val saved = kept[view] ?: fromBase?.let { MapViews.View(folded = it) }
-        build(graph, root, styles[mode].orEmpty(), mode, tabModes, filter, view, positions[view].orEmpty(), saved, explanations).let { s ->
-            s.copy(baseKey = base, detailed = detailed, details = details, firstFolds = fromBase ?: s.firstFolds)
+        build(graph, root, styles[mode].orEmpty(), mode, tabModes, filter, view, saved, explanations).let { s ->
+            // Each item where it was dragged to under the layout its branch has now (§2.88).
+            val offsets = MapPositions.resolve(positions, view, s.inTree, s::styleOf)
+            s.copy(
+                baseKey = base, detailed = detailed, details = details, firstFolds = fromBase ?: s.firstFolds,
+                offsets = offsets, moved = offsets.isNotEmpty(),
+            )
         }
     }.onEach { s ->
         // A view opened for the first time keeps the folds it opened with, so it opens so again.
-        s.firstFolds?.let { first -> prefs.updateView(s.viewKey) { it ?: MapViews.View(folded = first) } }
+        // Once per view while this map is open: if what is kept is cleared meanwhile, it isn't put back.
+        s.firstFolds?.takeIf { firstKept.add(s.viewKey) }?.let { first -> prefs.updateView(s.viewKey) { it ?: MapViews.View(folded = first) } }
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Where [view] was last looked at, if it was. */
@@ -279,7 +294,7 @@ class MapViewModel(savedState: SavedStateHandle, private val links: LinkReposito
 
     private fun build(
         graph: LinkGraph, root: ItemRef?, styles: Map<ItemRef?, MapStyle>, mode: AppMode, tabModes: TabModes, filter: MapFilter,
-        view: String, offsets: Map<ItemRef, GraphLayout.Point>, saved: MapViews.View?, explanations: Map<ItemRef, String>,
+        view: String, saved: MapViews.View?, explanations: Map<ItemRef, String>,
     ): MapState {
         val think = mode == AppMode.THINK
         val shown = graph.nodes(root, mode)
@@ -383,10 +398,9 @@ class MapViewModel(savedState: SavedStateHandle, private val links: LinkReposito
             linkKinds = linkKinds,
             hiddenCount = (shown - visible).size,
             viewKey = view,
-            moved = offsets.keys.any { it in visible },
+
             tree = tree,
             layers = refs.associateWith(::layer),
-            offsets = offsets.filterKeys { it in visible },
             folded = fold.filter { it !in foldHidden }.toSet(),
             foldHidden = foldHidden,
             explanations = explanations,
@@ -426,21 +440,21 @@ class MapViewModel(savedState: SavedStateHandle, private val links: LinkReposito
     fun moveNode(ref: ItemRef, by: GraphLayout.Point) {
         val s = state.value ?: return
         val was = s.offsets[ref] ?: GraphLayout.Point(0f, 0f)
-        viewModelScope.launch { prefs.move(s.viewKey, ref, GraphLayout.Point(was.x + by.x, was.y + by.y)) }
+        viewModelScope.launch { prefs.move(s.viewKey, s.styleOf(ref), ref, GraphLayout.Point(was.x + by.x, was.y + by.y)) }
     }
 
     /**
      * Lays out [ref]'s branch by [style] (null: as the item above it), or the whole map when [ref] is
-     * the map's item or null for Everything. Items dragged in that branch go back to the layout's places.
+     * the map's item or null for Everything. Each layout keeps its own dragged places (§2.88), so the
+     * branch shows the new layout's, and going back to the old one finds its places again.
      */
     fun setStyle(ref: ItemRef?, style: MapStyle?) {
         val s = state.value ?: return
-        val branch = if (ref == null || ref == s.root?.ref) s.nodes.map { it.ref } else listOf(ref) + s.tree.descendants(ref)
         viewModelScope.launch {
+            // Places kept before layouts kept their own stay with the layout they were made in, in both views.
+            val before = s.inTree.associateWith(s::styleOf)
+            prefs.pin(listOf(s.baseKey, MapViews.detailKey(s.baseKey)), before::get)
             prefs.setMapStyle(s.mode, ref, style)
-            // A layout serves both views, so both put the branch back in its places.
-            prefs.forget(s.baseKey, branch)
-            prefs.forget(MapViews.detailKey(s.baseKey), branch)
         }
     }
 
@@ -495,8 +509,9 @@ class MapViewModel(savedState: SavedStateHandle, private val links: LinkReposito
 
     /** Back to the layout's own places in the view shown. */
     fun resetPositions() {
-        val view = state.value?.viewKey ?: return
-        viewModelScope.launch { prefs.resetPositions(view) }
+        val s = state.value ?: return
+        // Only the layouts shown: places kept for others stay theirs.
+        viewModelScope.launch { prefs.resetPositions(s.viewKey, s.inTree, s::styleOf) }
     }
 
     fun showAll() {

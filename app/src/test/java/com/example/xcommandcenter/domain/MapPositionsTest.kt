@@ -36,6 +36,28 @@ class MapPositionsTest {
     }
 
     @Test
+    fun `each layout keeps its own places, and older places go to the layout they were made in`() {
+        val v = MapPositions.viewKey(AppMode.THINK, null)
+        // An offset from before layouts kept their own counts for any layout, until pinned.
+        var entries = MapPositions.move(null, v, idea, GraphLayout.Point(1f, 1f))
+        assertEquals(GraphLayout.Point(1f, 1f), MapPositions.resolve(MapPositions.parse(entries), v, listOf(idea)) { MapStyle.TREE }[idea])
+        entries = MapPositions.pin(entries, v) { MapStyle.MIND_MAP }
+        var all = MapPositions.parse(entries)
+        assertEquals(GraphLayout.Point(1f, 1f), MapPositions.resolve(all, v, listOf(idea)) { MapStyle.MIND_MAP }[idea])
+        assertTrue(MapPositions.resolve(all, v, listOf(idea)) { MapStyle.TREE }.isEmpty())
+        // Dragged under Tree too: both kept; resetting Tree's leaves the mind map's.
+        entries = MapPositions.moveStyled(entries, v, MapStyle.TREE, idea, GraphLayout.Point(7f, 0f))
+        all = MapPositions.parse(entries)
+        assertEquals(GraphLayout.Point(7f, 0f), MapPositions.resolve(all, v, listOf(idea)) { MapStyle.TREE }[idea])
+        assertEquals(GraphLayout.Point(1f, 1f), MapPositions.resolve(all, v, listOf(idea)) { MapStyle.MIND_MAP }[idea])
+        all = MapPositions.parse(MapPositions.forgetStyled(entries, v, listOf(idea)) { MapStyle.TREE })
+        assertTrue(MapPositions.resolve(all, v, listOf(idea)) { MapStyle.TREE }.isEmpty())
+        assertEquals(GraphLayout.Point(1f, 1f), MapPositions.resolve(all, v, listOf(idea)) { MapStyle.MIND_MAP }[idea])
+        // Resetting the whole view clears every layout's.
+        assertTrue(MapPositions.parse(MapPositions.reset(entries, v)).isEmpty())
+    }
+
+    @Test
     fun `chosen layouts are kept per mode and item, and cleared back to the default`() {
         var entries = MapStyles.set(null, AppMode.THINK, idea, MapStyle.RINGS)
         entries = MapStyles.set(entries, AppMode.THINK, null, MapStyle.TREE)

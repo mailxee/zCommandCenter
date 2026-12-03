@@ -47,6 +47,42 @@ object MapPositions {
         return entries.orEmpty().filter { e -> e.startsWith(PREFIX) && prefixes.none { e.startsWith(it) } }.toSet()
     }
 
+    /**
+     * Where an item dragged under [style] is kept (§2.88): each layout keeps its own places, so
+     * trying another layout and coming back finds them again.
+     */
+    fun styledKey(view: String, style: MapStyle): String = "$view@${style.name}"
+
+    /**
+     * Each of [refs]' offset in [view] for the layout its branch has now ([styleOf]); one kept from
+     * before layouts kept their own counts for whichever layout it has.
+     */
+    fun resolve(all: Map<String, Map<ItemRef, GraphLayout.Point>>, view: String, refs: Collection<ItemRef>, styleOf: (ItemRef) -> MapStyle): Map<ItemRef, GraphLayout.Point> {
+        val legacy = all[view].orEmpty()
+        return refs.mapNotNull { r -> (all[styledKey(view, styleOf(r))]?.get(r) ?: legacy[r])?.let { r to it } }.toMap()
+    }
+
+    /** [entries] with [ref] at [point] in [view] under [style]; an offset from before layouts kept their own goes. */
+    fun moveStyled(entries: Set<String>?, view: String, style: MapStyle, ref: ItemRef, point: GraphLayout.Point): Set<String> =
+        move(forget(entries, view, listOf(ref)), styledKey(view, style), ref, point)
+
+    /** [entries] with [view]'s offsets from before layouts kept their own kept under each item's layout now. */
+    fun pin(entries: Set<String>?, view: String, styleOf: (ItemRef) -> MapStyle?): Set<String> {
+        var out = entries.orEmpty()
+        parse(entries)[view].orEmpty().forEach { (ref, point) ->
+            out = styleOf(ref)?.let { moveStyled(out, view, it, ref, point) } ?: out
+        }
+        return out
+    }
+
+    /** [entries] without [refs]' offsets in [view] for the layouts they have now ([styleOf]): back to its places. */
+    fun forgetStyled(entries: Set<String>?, view: String, refs: Collection<ItemRef>, styleOf: (ItemRef) -> MapStyle): Set<String> {
+        var out = forget(entries, view, refs)
+        refs.groupBy(styleOf).forEach { (style, group) -> out = forget(out, styledKey(view, style), group) }
+        return out
+    }
+
     /** [entries] without any offset in [view]: its map goes back to the layout's own places. */
-    fun reset(entries: Set<String>?, view: String): Set<String> = entries.orEmpty().filter { it.startsWith(PREFIX) && !it.startsWith("$view|") }.toSet()
+    fun reset(entries: Set<String>?, view: String): Set<String> =
+        entries.orEmpty().filter { it.startsWith(PREFIX) && !it.startsWith("$view|") && !it.startsWith("$view@") }.toSet()
 }

@@ -11,6 +11,7 @@ import com.example.xcommandcenter.domain.AppMode
 import com.example.xcommandcenter.domain.GraphLayout
 import com.example.xcommandcenter.domain.ItemRef
 import com.example.xcommandcenter.domain.ItemType
+import com.example.xcommandcenter.domain.MapStyle
 import com.example.xcommandcenter.ui.navigation.Routes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -19,7 +20,10 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
+import androidx.datastore.preferences.core.edit
+import com.example.xcommandcenter.data.prefs.settingsStore
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
@@ -31,6 +35,12 @@ import org.robolectric.annotation.Config
 class MapViewsKeptTest {
     private val c = (ApplicationProvider.getApplicationContext<Context>() as XCommandCenterApp).container
     private fun i(id: Long) = ItemRef(ItemType.IDEA, id)
+
+    /** Settings outlive a test in this process: start from none (another test hides Under lines). */
+    @Before
+    fun clearSettings() = runBlocking<Unit> {
+        ApplicationProvider.getApplicationContext<Context>().settingsStore.edit { it.clear() }
+    }
 
     /** A map of [root], and its state once [until] holds. */
     private class Open(val vm: MapViewModel, val job: kotlinx.coroutines.Job) {
@@ -52,7 +62,7 @@ class MapViewsKeptTest {
                 Thread.sleep(10)
             }
         }
-        assertTrue(s?.let(check) == true)
+        assertTrue("view ${s?.viewKey} folded ${s?.folded} first ${s?.firstFolds} nodes ${s?.nodes?.map { it.entry.title }}", s?.let(check) == true)
         return s!!
     }
 
@@ -105,6 +115,29 @@ class MapViewsKeptTest {
         o.until { it.detailed && it.folded == setOf(i(side)) && i(mid) in it.listHidden }
         o.vm.setDetailed(false)
         o.until { !it.detailed }
+        o.job.cancel()
+    }
+
+    @Test
+    fun aLayoutTriedAndLeftKeepsItsPlaces() {
+        val (top, kid) = runBlocking {
+            c.modeRepository.setMode(AppMode.THINK)
+            val top = c.ideaRepository.save(IdeaEntity(title = "Layouts"))
+            val kid = c.ideaRepository.save(IdeaEntity(title = "Dragged", parentId = top))
+            listOf(top, kid)
+        }
+        val o = open(i(top))
+        o.until { i(kid) in it.byRef }
+        o.vm.setStyle(i(top), MapStyle.MIND_MAP)
+        o.until { it.top == MapStyle.MIND_MAP }
+        o.vm.moveNode(i(kid), GraphLayout.Point(40f, 10f))
+        o.until { it.offsets[i(kid)] == GraphLayout.Point(40f, 10f) }
+        o.vm.setStyle(i(top), MapStyle.TREE)
+        var s = o.until { it.top == MapStyle.TREE }
+        assertTrue(s.offsets.isEmpty())
+        o.vm.setStyle(i(top), MapStyle.MIND_MAP)
+        s = o.until { it.top == MapStyle.MIND_MAP && it.offsets.isNotEmpty() }
+        assertEquals(GraphLayout.Point(40f, 10f), s.offsets[i(kid)])
         o.job.cancel()
     }
 }
