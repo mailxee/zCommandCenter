@@ -23,4 +23,21 @@ class BackupNamesTest {
         )
         assertEquals(emptyList<String>(), BackupNames.toDelete(names, keep = 7))
     }
+
+    @Test
+    fun aFolderShowsWithItsAppRootAndPath() {
+        assertEquals("Drive · My Drive (me@example.com) › Backups › Manage Everything",
+            BackupNames.folderPath("Drive", "My Drive (me@example.com)", listOf("Backups", "Manage Everything")))
+        // A first folder named like the root is the root.
+        assertEquals("Drive · My Drive (me@example.com) › Backups", BackupNames.folderPath("Drive", "My Drive (me@example.com)", listOf("My Drive", "Backups")))
+        assertEquals("OneDrive › Backups", BackupNames.folderPath(null, "OneDrive", listOf("Backups")))
+        assertEquals("Files · Backups", BackupNames.folderPath("Files", null, listOf("Backups")))
+    }
+
+    @Test
+    fun thePhonesStorageIdsArePaths() {
+        assertEquals(listOf("Documents", "Backups"), BackupNames.pathFromId("primary:Documents/Backups", "Backups"))
+        assertEquals(listOf("Internal storage"), BackupNames.pathFromId("primary:", "Internal storage"))
+        assertEquals(listOf("Backups"), BackupNames.pathFromId("acc=1;doc=encoded=abc", "Backups"))
+    }
 }

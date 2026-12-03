@@ -1156,6 +1156,11 @@ Nextcloud and so on).
   before; then the oldest backups beyond the number to keep are deleted (`domain/BackupNames`).
   Other files in the folder are never touched.
 - "Delete everything" clears settings, the backup folder included, so daily backups stop.
+- **Where it goes, in full.** Settings shows the folder's whole place, as "Drive · My Drive
+  (account) › Backups › Manage Everything" (`AutoBackupRepository.folderPath`): the app holding it
+  (the document provider's label), its root (the provider's root title and account), and the folders
+  down to it (`DocumentsContract.findDocumentPath`; for the phone's storage, which may not answer,
+  its path-like ids). Parts a provider won't give are left out (`BackupNames.folderPath`).
 
 ### 2.65 Idea lists and adding existing ideas under one
 

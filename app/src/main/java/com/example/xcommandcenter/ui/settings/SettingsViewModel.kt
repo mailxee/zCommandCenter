@@ -89,9 +89,9 @@ class SettingsViewModel(
     val autoBackupSettings: StateFlow<AutoBackupSettings> = autoBackup.settings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AutoBackupSettings())
 
-    /** The chosen folder's name as the file picker shows it; null if none or it can't be read. */
+    /** The chosen folder's full place (app, account or storage, folders); null if none or it can't be read. */
     val backupFolderName: StateFlow<String?> = autoBackup.settings
-        .map { s -> s.folder?.let { autoBackup.folderName(it) } }
+        .map { s -> s.folder?.let { autoBackup.folderPath(it) } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun chooseBackupFolder(folder: Uri) {

@@ -125,6 +125,58 @@ class AutoBackupRepository(private val context: Context, private val backup: Bac
     }
 
     /**
+     * Where [folder] is, in full: the app holding it (such as Drive, OneDrive or the phone's
+     * storage), the account or storage it is in, and each folder down to it, as
+     * "Drive · My Drive › Backups › Manage Everything". Parts a provider won't tell are left out;
+     * null when the folder can't be read (moved or access lost).
+     */
+    suspend fun folderPath(folder: String): String? = withContext(Dispatchers.IO) {
+        val name = folderName(folder) ?: return@withContext null
+        runCatching {
+            val tree = Uri.parse(folder)
+            val authority = tree.authority.orEmpty()
+            val resolver = context.contentResolver
+            val treeId = DocumentsContract.getTreeDocumentId(tree)
+            val doc = DocumentsContract.buildDocumentUriUsingTree(tree, treeId)
+            val service = runCatching {
+                context.packageManager.resolveContentProvider(authority, 0)?.loadLabel(context.packageManager)?.toString()
+            }.getOrNull()
+            // The provider's roots: an account, a drive, the phone's storage.
+            val roots = runCatching {
+                resolver.query(
+                    DocumentsContract.buildRootsUri(authority),
+                    arrayOf(DocumentsContract.Root.COLUMN_ROOT_ID, DocumentsContract.Root.COLUMN_TITLE, DocumentsContract.Root.COLUMN_SUMMARY, DocumentsContract.Root.COLUMN_DOCUMENT_ID),
+                    null, null, null,
+                )?.use { c ->
+                    buildList { while (c.moveToNext()) add(FolderRoot(c.getString(0), c.getString(1), c.getString(2), c.getString(3))) }
+                }
+            }.getOrNull().orEmpty()
+            // The folders from the root down, where the provider can tell them.
+            val path = runCatching { DocumentsContract.findDocumentPath(resolver, doc) }.getOrNull()
+            val names = path?.path?.mapNotNull { id ->
+                if (id == treeId) name else displayName(DocumentsContract.buildDocumentUriUsingTree(tree, id))
+            }
+            val root = roots.firstOrNull { it.id == path?.rootId }
+                ?: roots.firstOrNull { it.documentId != null && (treeId == it.documentId || treeId.startsWith(it.documentId)) }
+            // The root's own folder is the root, already named.
+            val folders = if (names != null && root != null && path.path.firstOrNull() == root.documentId) names.drop(1) else names
+            BackupNames.folderPath(service, root?.label(), folders ?: BackupNames.pathFromId(treeId, name))
+        }.getOrNull() ?: name
+    }
+
+    private class FolderRoot(val id: String?, val title: String?, val summary: String?, val documentId: String?) {
+        /** "My Drive" with the account beside it when the provider gives one. */
+        fun label(): String? = listOfNotNull(title?.takeIf { it.isNotBlank() }, summary?.takeIf { it.isNotBlank() && it != title }?.let { "($it)" })
+            .joinToString(" ").ifBlank { null }
+    }
+
+    private fun displayName(doc: Uri): String? = runCatching {
+        context.contentResolver.query(doc, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        }
+    }.getOrNull()
+
+    /**
      * Writes today's backup into the folder (replacing today's if there is one), then deletes the
      * oldest backups beyond the number to keep. Records how it went; returns false on failure.
      */
