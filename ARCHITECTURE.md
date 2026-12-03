@@ -1569,7 +1569,8 @@ tasks, plans and habits link to visions, principles and ideas.
   as fits, enlarged at most 1.5 times; the page turned whichever way gives the larger map) or Across
   pages (at 0.8 of screen size, so 12 sp titles print at about 10 pt; turned whichever way needs
   fewer pages; pages overlap by 18 pt, about 6 mm, for joining, and each says which row and column it
-  is). Paper A4, Letter (the default in the US, Canada and a few others) or A3. The dialog shows how
+  is). Paper A4, Letter (the default in the US, Canada and a few others) or A3. Orientation
+  (`PageTurn`): Best fit (the turns above, the default), Portrait or Landscape. The dialog shows how
   many pages Across pages would take. The file is saved where the user picks
   (`CreateDocument("application/pdf")`), named `Map-<title>-<date>.pdf`.
 - **What is drawn** (`ui/links/MapPdf.kt`): what the map shows now (`MapCanvas` reports a

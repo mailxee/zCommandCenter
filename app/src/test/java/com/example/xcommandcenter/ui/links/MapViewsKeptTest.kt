@@ -42,18 +42,13 @@ class MapViewsKeptTest {
         ApplicationProvider.getApplicationContext<Context>().settingsStore.edit { it.clear() }
     }
 
-    /** A map of [root], and its state once [until] holds. */
-    private class Open(val vm: MapViewModel, val job: kotlinx.coroutines.Job) {
+    /** A map of [root], and its latest state, collected from the start. */
+    private class Open(val vm: MapViewModel) {
         @Volatile var s: MapState? = null
+        val job = CoroutineScope(Dispatchers.Default).launch { vm.state.collect { s = it } }
     }
 
-    private fun open(root: ItemRef): Open {
-        val vm = MapViewModel(SavedStateHandle(mapOf(Routes.ARG_ROOT to Routes.encodeRef(root))), c.linkRepository, c.mapPrefsRepository)
-        lateinit var o: Open
-        val job = CoroutineScope(Dispatchers.Default).launch { vm.state.collect { o.s = it } }
-        o = Open(vm, job)
-        return o
-    }
+    private fun open(root: ItemRef) = Open(MapViewModel(SavedStateHandle(mapOf(Routes.ARG_ROOT to Routes.encodeRef(root))), c.linkRepository, c.mapPrefsRepository))
 
     private fun Open.until(check: (MapState) -> Boolean): MapState {
         repeat(1500) {

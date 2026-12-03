@@ -85,6 +85,9 @@ enum class Paper(val label: String, val width: Float, val height: Float) {
     }
 }
 
+/** Which way the paper turns: whichever fits the map best, or as chosen. */
+enum class PageTurn(val label: String) { BEST("Best fit"), PORTRAIT("Portrait"), LANDSCAPE("Landscape") }
+
 /** On one page, as large as fits; or across pages at a size that reads well, to join. */
 enum class PdfFit { ONE_PAGE, PAGES }
 
@@ -127,8 +130,8 @@ internal object MapPdf {
 
     private fun measurer(context: Context) = TextMeasurer(createFontFamilyResolver(context), density, LayoutDirection.Ltr, cacheSize = 0)
 
-    /** Lays [view] out at print size and works out its pages on [paper], turned whichever way fits best. */
-    fun plan(context: Context, view: MapPrintView, paper: Paper, fit: PdfFit): Plan {
+    /** Lays [view] out at print size and works out its pages on [paper], turned as [turn] says (by default whichever way fits best). */
+    fun plan(context: Context, view: MapPrintView, paper: Paper, fit: PdfFit, turn: PageTurn = PageTurn.BEST): Plan {
         val measurer = measurer(context)
         val sizes = view.state.nodes.associate { it.ref to measureNode(it, view.state, view.detail, measurer, view.styles, density) }
         val placed = place(view.state, sizes, view.detail, view.bothSides, view.routeWidth)
@@ -136,7 +139,13 @@ internal object MapPdf {
         val h = placed.height
         fun areaW(pw: Float) = pw - 2 * MARGIN
         fun areaH(ph: Float, many: Boolean) = ph - 2 * MARGIN - HEADER - if (many) FOOTER else 0f
-        val turns = listOf(paper.width to paper.height, paper.height to paper.width)
+        val portrait = min(paper.width, paper.height) to max(paper.width, paper.height)
+        val landscape = portrait.second to portrait.first
+        val turns = when (turn) {
+            PageTurn.BEST -> listOf(portrait, landscape)
+            PageTurn.PORTRAIT -> listOf(portrait)
+            PageTurn.LANDSCAPE -> listOf(landscape)
+        }
         return when (fit) {
             PdfFit.ONE_PAGE -> {
                 val (pw, ph) = turns.maxBy { (pw, ph) -> min(areaW(pw) / w, areaH(ph, false) / h) }

@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -42,7 +43,7 @@ import java.util.Locale
 
 /**
  * The map's Save as PDF (§2.81): a button that asks how the map goes on paper (on one page, or
- * across pages at a readable size; which paper), then where to save the file, and writes it.
+ * across pages at a readable size; which paper, and which way it turns), then where to save the file, and writes it.
  * [view] is what the map shows now; [title] heads each page.
  */
 @Composable
@@ -55,6 +56,7 @@ internal fun MapPdfButton(view: MapPrintView?, title: String, snackbar: Snackbar
     var asking by rememberSaveable { mutableStateOf(false) }
     var fit by rememberSaveable { mutableStateOf(PdfFit.ONE_PAGE) }
     var paper by rememberSaveable { mutableStateOf(Paper.usual(Locale.getDefault().country)) }
+    var turn by rememberSaveable { mutableStateOf(PageTurn.BEST) }
     var saving by remember { mutableStateOf(false) }
 
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
@@ -65,7 +67,7 @@ internal fun MapPdfButton(view: MapPrintView?, title: String, snackbar: Snackbar
         scope.launch {
             val text = try {
                 val pages = withContext(Dispatchers.Default) {
-                    val plan = MapPdf.plan(context, shown, paper, fit)
+                    val plan = MapPdf.plan(context, shown, paper, fit, turn)
                     val out = context.contentResolver.openOutputStream(uri, "wt") ?: error("Can't write to the chosen file")
                     out.use { MapPdf.write(context, plan, palette, title, it) }
                     plan.pages
@@ -86,9 +88,9 @@ internal fun MapPdfButton(view: MapPrintView?, title: String, snackbar: Snackbar
     val shown = view
     if (asking && shown != null) {
         // How many pages the map takes across pages on this paper, worked out off the main thread.
-        var pages by remember(shown, paper) { mutableStateOf<Int?>(null) }
-        LaunchedEffect(shown, paper) {
-            pages = withContext(Dispatchers.Default) { runCatching { MapPdf.plan(context, shown, paper, PdfFit.PAGES).pages }.getOrNull() }
+        var pages by remember(shown, paper, turn) { mutableStateOf<Int?>(null) }
+        LaunchedEffect(shown, paper, turn) {
+            pages = withContext(Dispatchers.Default) { runCatching { MapPdf.plan(context, shown, paper, PdfFit.PAGES, turn).pages }.getOrNull() }
         }
         AlertDialog(
             onDismissRequest = { asking = false },
@@ -111,6 +113,10 @@ internal fun MapPdfButton(view: MapPrintView?, title: String, snackbar: Snackbar
                     Text("Paper", style = MaterialTheme.typography.labelLarge)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Paper.entries.forEach { p -> FilterChip(selected = paper == p, onClick = { paper = p }, label = { Text(p.label) }) }
+                    }
+                    Text("Orientation", style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PageTurn.entries.forEach { t -> FilterChip(selected = turn == t, onClick = { turn = t }, label = { Text(t.label) }) }
                     }
                 }
             },

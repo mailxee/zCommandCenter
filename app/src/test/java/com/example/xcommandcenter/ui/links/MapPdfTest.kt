@@ -130,6 +130,11 @@ class MapPdfTest {
         assertEquals(big.pages, pages(big, "map-pages"))
         // A small map needs only one page.
         assertEquals(1, MapPdf.plan(context, view(state(1, 2)), Paper.A4, PdfFit.PAGES).pages)
+        // Turned as chosen, whichever way would fit better.
+        listOf(PdfFit.ONE_PAGE, PdfFit.PAGES).forEach { fit ->
+            assertTrue(!MapPdf.plan(context, view(state(8, 7)), Paper.A4, fit, PageTurn.PORTRAIT).landscape)
+            assertTrue(MapPdf.plan(context, view(state(8, 7)), Paper.A4, fit, PageTurn.LANDSCAPE).landscape)
+        }
     }
 
     @Test
