@@ -8,7 +8,7 @@ import com.example.xcommandcenter.domain.PlanTree
 import com.example.xcommandcenter.domain.Priority
 import com.example.xcommandcenter.domain.SearchScope
 
-/** One row of the Plans tab: a plan, or a task linked to the plan above it. */
+/** One row of the Plans tab: a plan, or a task or habit linked to the plan above it. */
 sealed interface PlanTreeItem {
     val key: String
     val depth: Int
@@ -19,14 +19,20 @@ sealed interface PlanTreeItem {
         val collapsed: Boolean,
         val subplanCount: Int,
         val taskCount: Int,
+        val habitCount: Int = 0,
     ) : PlanTreeItem {
         override val key: String get() = "plan-${plan.id}"
-        val hasChildren: Boolean get() = subplanCount + taskCount > 0
+        val hasChildren: Boolean get() = subplanCount + taskCount + habitCount > 0
     }
 
     /** A task linked to several plans appears under each, so the key includes the plan. */
     data class Task(val task: TaskEntity, val planId: Long, override val depth: Int) : PlanTreeItem {
         override val key: String get() = "task-$planId-${task.id}"
+    }
+
+    /** A habit linked to the plan above it, after its tasks (§2.91). */
+    data class Habit(val summary: com.example.xcommandcenter.ui.common.HabitSummary, val planId: Long, override val depth: Int) : PlanTreeItem {
+        override val key: String get() = "habit-$planId-${summary.habit.id}"
     }
 }
 
@@ -50,6 +56,7 @@ object PlanRows {
         network: Set<ItemRef>?,
         byPriority: Boolean,
         priorities: Set<Priority>,
+        habitsByPlan: Map<Long, List<com.example.xcommandcenter.ui.common.HabitSummary>> = emptyMap(),
     ): Pair<List<PlanTreeItem>, Int> {
         val narrowed = tags.active || search.active || network != null
         // Sorting the plans sorts siblings: the tree keeps each plan's children in the order given.
@@ -60,6 +67,8 @@ object PlanRows {
                 (showTasks || !it.completed) && tags.matches(ItemRef(ItemType.TASK, it.id)) &&
                     search.matches(ItemRef(ItemType.TASK, it.id), it.title, it.description)
             }
+        fun habitsOf(planId: Long) = habitsByPlan[planId].orEmpty()
+            .filter { tags.matches(ItemRef(ItemType.HABIT, it.habit.id)) && search.matches(ItemRef(ItemType.HABIT, it.habit.id), it.habit.name, it.habit.notes) }
         val visible = if (!narrowed && priorities.isEmpty()) {
             shown
         } else {
@@ -68,7 +77,7 @@ object PlanRows {
                 (priorities.isEmpty() || plan.priority in priorities) &&
                     (!narrowed || (network.has(ItemRef(ItemType.PLAN, plan.id)) && tags.matches(ItemRef(ItemType.PLAN, plan.id)) &&
                         search.matches(ItemRef(ItemType.PLAN, plan.id), plan.title, plan.description)) ||
-                        (!tags.excludes(ItemRef(ItemType.PLAN, plan.id)) && tasksOf(plan.id).isNotEmpty()))
+                        (!tags.excludes(ItemRef(ItemType.PLAN, plan.id)) && (tasksOf(plan.id).isNotEmpty() || habitsOf(plan.id).isNotEmpty())))
             }.map { it.id }
             val keep = hits.toSet() + hits.flatMap { PlanTree.ancestorIds(it, shown, { p -> p.id }, { p -> p.parentId }) }
             shown.filter { it.id in keep }
@@ -77,10 +86,12 @@ object PlanRows {
         val rows = PlanTree.flatten(visible, { it.id }, { it.parentId }, collapsed).flatMap { row ->
             val plan = row.node
             val tasks = tasksOf(plan.id)
+            val habits = habitsOf(plan.id)
             val isCollapsed = plan.id in collapsed
-            val planItem = PlanTreeItem.Plan(plan, row.depth, isCollapsed, subplanCounts[plan.id] ?: 0, tasks.size)
+            val planItem = PlanTreeItem.Plan(plan, row.depth, isCollapsed, subplanCounts[plan.id] ?: 0, tasks.size, habits.size)
             if (isCollapsed) listOf(planItem)
-            else listOf(planItem) + tasks.map { PlanTreeItem.Task(it, plan.id, row.depth + 1) }
+            else listOf(planItem) + tasks.map { PlanTreeItem.Task(it, plan.id, row.depth + 1) } +
+                habits.map { PlanTreeItem.Habit(it, plan.id, row.depth + 1) }
         }
         // A plan outside link mode's network, shown only as a heading, isn't counted.
         return rows to visible.count { network.has(ItemRef(ItemType.PLAN, it.id)) }

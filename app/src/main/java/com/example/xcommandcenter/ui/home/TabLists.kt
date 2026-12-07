@@ -1,5 +1,6 @@
 package com.example.xcommandcenter.ui.home
 
+import com.example.xcommandcenter.ui.common.HabitSummary
 import com.example.xcommandcenter.ui.common.CardAction
 import com.example.xcommandcenter.domain.AppMode
 import com.example.xcommandcenter.ui.common.personCardText
@@ -324,6 +325,7 @@ fun PlansTab(viewModel: HomeViewModel, onOpen: (ItemRef) -> Unit, controls: Bool
                             )
                         }
                         is PlanTreeItem.Task -> PlanTaskRow(row.task, tagFilter, checklists[row.task.id], viewModel, onOpen, shape, guides[i])
+                        is PlanTreeItem.Habit -> PlanHabitRow(row.summary, tagFilter, viewModel, onOpen, shape, guides[i])
                     }
                 }
             }
@@ -366,11 +368,12 @@ private fun PlanRow(
 ) {
     val plan = row.plan
     val ref = ItemRef(ItemType.PLAN, plan.id)
-    // Linked tasks are rows of their own below the plan, so the link lines leave them out.
-    val otherLinks = links[ref].orEmpty().filter { it.type != ItemType.TASK }
+    // Linked tasks and habits are rows of their own below the plan, so the link lines leave them out.
+    val otherLinks = links[ref].orEmpty().filter { it.type != ItemType.TASK && it.type != ItemType.HABIT }
     val hidden = listOfNotNull(
         row.subplanCount.takeIf { it > 0 }?.let { if (it == 1) "1 subplan" else "$it subplans" },
         row.taskCount.takeIf { it > 0 }?.let { if (it == 1) "1 task" else "$it tasks" },
+        row.habitCount.takeIf { it > 0 }?.let { if (it == 1) "1 habit" else "$it habits" },
     )
     ItemCard(
         ItemType.PLAN,
@@ -421,6 +424,37 @@ private fun PlanTaskRow(
         shape = shape,
         outline = outline,
         leading = { Checkbox(checked = task.completed, onCheckedChange = { viewModel.setTaskCompleted(task.id, it) }) },
+    )
+}
+
+/** A habit linked to the plan above it, a row of the plan's card, marked for today as on its own card (§2.91). */
+@Composable
+private fun PlanHabitRow(
+    summary: HabitSummary,
+    tagFilter: TagFilter,
+    viewModel: HomeViewModel,
+    onOpen: (ItemRef) -> Unit,
+    shape: Shape,
+    outline: OutlineGuides,
+) {
+    val ref = ItemRef(ItemType.HABIT, summary.habit.id)
+    ItemCard(
+        ItemType.HABIT,
+        text = habitCardText(summary),
+        links = emptyList(),
+        tags = tagFilter.tagsOf(ref),
+        onLongClick = { viewModel.showNetwork(ref) },
+        reminder = viewModel.reminderOf(ref),
+        onClick = { onOpen(ref) },
+        shape = shape,
+        outline = outline,
+        leading = {
+            if (summary.scheduledToday || summary.markedToday) {
+                HabitTodayButton(summary.positive, summary.markedToday) { viewModel.toggleHabitToday(summary.habit.id) }
+            } else {
+                Box(Modifier.size(48.dp))
+            }
+        },
     )
 }
 

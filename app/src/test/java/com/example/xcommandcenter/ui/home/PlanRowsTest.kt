@@ -40,4 +40,22 @@ class PlanRowsTest {
         assertEquals(listOf("plan-1", "plan-2", "task-2-10"), keys(build(search = "paint").first))
         assertEquals(emptyList<String>(), keys(build(search = "nothing").first))
     }
+
+    @Test
+    fun habitsSitUnderTheirPlanAfterItsTasks() {
+        val run = com.example.xcommandcenter.ui.common.habitSummary(
+            com.example.xcommandcenter.data.entity.HabitEntity(id = 20, name = "Stretch"), emptySet(), java.time.LocalDate.now(),
+        )
+        fun rows(search: String = "", collapsed: Set<Long> = emptySet()) = PlanRows.build(
+            listOf(parent, child, done), tasks, showPlans = false, showTasks = false, collapsed,
+            TagFilter(), SearchScope(search), network = null, byPriority = false, priorities = emptySet(),
+            habitsByPlan = mapOf(2L to listOf(run)),
+        ).first
+        assertEquals(listOf("plan-1", "plan-2", "task-2-10", "habit-2-20"), keys(rows()))
+        assertEquals(2, rows().last().depth)
+        assertEquals(listOf("plan-1", "plan-2", "habit-2-20"), keys(rows(search = "stretch")))
+        val folded = rows(collapsed = setOf(2L))
+        assertEquals(listOf("plan-1", "plan-2"), keys(folded))
+        assertEquals(1, (folded.last() as PlanTreeItem.Plan).habitCount)
+    }
 }

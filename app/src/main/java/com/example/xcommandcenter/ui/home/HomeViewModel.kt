@@ -279,18 +279,35 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                 .toMap()
         }
 
+    /** Habits linked to each plan id (in link mode, the network's), in the Habits tab's own order (§2.91). */
+    private val habitsByPlan: Flow<Map<Long, List<HabitSummary>>> =
+        combine(
+            combine(habitsRepo.observeAll(), habitsRepo.observeAllMarks(), habitsRepo.observeAllMinutes(), ::Triple),
+            today, linksByOwner, network,
+        ) { (habitList, marks, minutes), today, links, network ->
+            val byId = habitList.filter { network.has(ItemRef(ItemType.HABIT, it.id)) }.associateBy { it.id }
+            links.filterKeys { it.type == ItemType.PLAN }
+                .map { (ref, entries) ->
+                    ref.id to entries.filter { it.type == ItemType.HABIT }.mapNotNull { byId[it.id] }
+                        .sortedWith(compareBy({ it.sortOrder }, { it.name.lowercase() }))
+                        .map { habitSummary(it, marks[it.id].orEmpty(), today, minutes[it.id].orEmpty()) }
+                }
+                .toMap()
+        }
+
     /** The Plans tab's rows and its plan count (see [PlanRows.build]). */
     private val planView: StateFlow<Pair<List<PlanTreeItem>, Int>> = combine(
         plansRepo.observeAll(),
-        tasksByPlan,
+        combine(tasksByPlan, habitsByPlan, ::Pair),
         combine(showCompletedPlans, showCompletedPlanTasks, ::Pair),
         container.collapsedPlansRepository.collapsed,
         combine(combine(tagFilter, search, network, ::Triple), prioritySorts, priorityFilters, ::Triple),
-    ) { all, tasksByPlan, (showPlans, showTasks), collapsed, (tagsQueryNetwork, sorts, filters) ->
+    ) { all, (tasksByPlan, habitsByPlan), (showPlans, showTasks), collapsed, (tagsQueryNetwork, sorts, filters) ->
         val (tags, search, network) = tagsQueryNetwork
         PlanRows.build(
             all, tasksByPlan, showPlans, showTasks, collapsed, tags, search, network,
             byPriority = sorts[ItemType.PLAN] == PrioritySort.PRIORITY, priorities = filters[ItemType.PLAN].orEmpty(),
+            habitsByPlan = habitsByPlan,
         )
     }.stateIn(emptyList<PlanTreeItem>() to 0)
 
@@ -477,11 +494,15 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
      * tasks linked to plans, so their tags count there too. In link mode, only the network's items count.
      */
     val tabTagIds: StateFlow<Map<ItemType, Set<Long>>> =
-        combine(tagsRepo.observeTagsByItem(), tasksByPlan, network) { byItem, tasksByPlan, network ->
+        combine(tagsRepo.observeTagsByItem(), tasksByPlan, habitsByPlan, network) { byItem, tasksByPlan, habitsByPlan, network ->
             val planTaskIds = tasksByPlan.values.flatten().map { it.id }.toSet()
+            val planHabitIds = habitsByPlan.values.flatten().map { it.habit.id }.toSet()
             ItemType.tabs.associateWith { tab ->
                 byItem.filterKeys { ref ->
-                    network.has(ref) && (ref.type == tab || (tab == ItemType.PLAN && ref.type == ItemType.TASK && ref.id in planTaskIds))
+                    network.has(ref) && (
+                        ref.type == tab || (tab == ItemType.PLAN && ref.type == ItemType.TASK && ref.id in planTaskIds) ||
+                            (tab == ItemType.PLAN && ref.type == ItemType.HABIT && ref.id in planHabitIds)
+                        )
                 }
                     .values.flatten().map { it.id }.toSet()
             }
