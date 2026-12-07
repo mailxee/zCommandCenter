@@ -2,22 +2,28 @@ package com.example.xcommandcenter.domain
 
 import java.time.LocalDate
 
-/** The daily backups' file names, one per day, and which old ones to delete. */
+/** The daily backups' file names, one per day and kind, and which old ones to delete. */
 object BackupNames {
-    private const val PREFIX = "Manage Everything backup "
-    private const val SUFFIX = ".xlsx"
+    /** The two kinds of backup file, each kept and counted on its own (§2.89). */
+    enum class Kind(val prefix: String, val suffix: String) {
+        /** The Excel workbook, as Export makes. */
+        WORKBOOK("Manage Everything backup ", ".xlsx"),
 
-    fun forDay(day: LocalDate): String = "$PREFIX$day$SUFFIX"
+        /** Every table and setting (see `CompleteBackup`). */
+        COMPLETE("Manage Everything complete ", ".zip"),
+    }
+
+    fun forDay(day: LocalDate, kind: Kind = Kind.WORKBOOK): String = "${kind.prefix}$day${kind.suffix}"
 
     /** The day a backup's file name is for, or null for any other file (those are never touched). */
-    fun dayOf(name: String): LocalDate? =
-        name.takeIf { it.startsWith(PREFIX) && it.endsWith(SUFFIX) }
-            ?.removePrefix(PREFIX)?.removeSuffix(SUFFIX)
+    fun dayOf(name: String, kind: Kind = Kind.WORKBOOK): LocalDate? =
+        name.takeIf { it.startsWith(kind.prefix) && it.endsWith(kind.suffix) }
+            ?.removePrefix(kind.prefix)?.removeSuffix(kind.suffix)
             ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
 
-    /** Of [names] in the folder, the backups beyond the newest [keep], oldest first; other files are left out. */
-    fun toDelete(names: List<String>, keep: Int): List<String> =
-        names.mapNotNull { n -> dayOf(n)?.let { n to it } }
+    /** Of [names] in the folder, the [kind]'s backups beyond the newest [keep], oldest first; other files are left out. */
+    fun toDelete(names: List<String>, keep: Int, kind: Kind = Kind.WORKBOOK): List<String> =
+        names.mapNotNull { n -> dayOf(n, kind)?.let { n to it } }
             .sortedByDescending { it.second }
             .drop(keep.coerceAtLeast(1))
             .sortedBy { it.second }

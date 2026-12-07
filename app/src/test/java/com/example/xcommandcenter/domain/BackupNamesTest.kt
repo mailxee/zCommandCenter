@@ -25,6 +25,18 @@ class BackupNamesTest {
     }
 
     @Test
+    fun workbooksAndCompleteBackupsAreKeptApart() {
+        val day = java.time.LocalDate.of(2026, 12, 7)
+        assertEquals("Manage Everything complete 2026-12-07.zip", BackupNames.forDay(day, BackupNames.Kind.COMPLETE))
+        val names = (1..4).flatMap { d ->
+            val date = day.minusDays(d.toLong())
+            listOf(BackupNames.forDay(date), BackupNames.forDay(date, BackupNames.Kind.COMPLETE))
+        }
+        assertEquals(listOf("Manage Everything complete 2026-12-03.zip"), BackupNames.toDelete(names, 3, BackupNames.Kind.COMPLETE))
+        assertEquals(listOf("Manage Everything backup 2026-12-03.xlsx", "Manage Everything backup 2026-12-04.xlsx"), BackupNames.toDelete(names, 2))
+    }
+
+    @Test
     fun aFolderShowsWithItsAppRootAndPath() {
         assertEquals("Drive · My Drive (me@example.com) › Backups › Manage Everything",
             BackupNames.folderPath("Drive", "My Drive (me@example.com)", listOf("Backups", "Manage Everything")))

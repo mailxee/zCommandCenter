@@ -1730,6 +1730,37 @@ tasks, plans and habits link to visions, principles and ideas.
 - **Reset positions** clears only the layouts shown (`forgetStyled`); other layouts keep theirs.
   Normal and detailed views keep theirs apart as before (§2.87).
 
+### 2.89 The complete backup
+
+The workbook (§2.15) carries the items but not revision progress, the recycle bin, the maps'
+arrangements or most settings. A complete backup carries everything, for restoring the app, not
+for reading.
+
+- **The file** (`data/backup/CompleteBackup.kt`): a zip of `manifest.json` (app name, format 1, the
+  database and app versions, when it was made), `database.sqlite` and `settings.json`.
+- **Writing.** Room opens a new file with the app's schema (no create callback, so no sample
+  data, and the TRUNCATE journal so it is one file); then, inside one transaction on the app's
+  database for a consistent picture, every table in `sqlite_master` (Room's and SQLite's own left
+  out) is copied row by row, by column name, plus `sqlite_sequence`, so ids are never handed out
+  again and the bin's entries still come back as themselves. Nothing names a table: one added
+  later is backed up too. `VACUUM INTO` would be one line, but needs Android 11 and minSdk is 26;
+  `ATTACH` makes the framework turn write-ahead logging off.
+- **Settings** go as `{"key": {"t": type, "v": value}}`, so each comes back with its type (DataStore
+  keys are typed). The daily backup's own keys (`auto_backup_*`, `CompleteBackup.isLocal`) are
+  neither saved nor replaced: Android ties the folder grant to the install. The Data sharing
+  lists are restored (the user asked for that).
+- **Restoring** reads the whole zip first (entries bounded in size) into the cache: a file that
+  isn't one, or one from a newer database version or format, is refused with nothing changed. An
+  older one is opened once with Room and the app's migrations, which bring it up to date as they
+  would the app. Then reminders are cancelled, and in one Room transaction every table is emptied
+  and filled from the backup (`defer_foreign_keys`), so Room's invalidation tracker refreshes every
+  screen, no restart needed; settings are replaced, keeping the local ones; reminders are set again.
+- **Settings › Data:** "Save complete backup" (the file picker, named "Manage Everything complete
+  YYYY-MM-DD.zip") and "Restore" (asks first).
+- **Daily backup:** Save Workbook, Complete or Both (`BackupWhat`, key `auto_backup_what`, default
+  Workbook as before). Each kind has its own number to keep (`auto_backup_keep`,
+  `auto_backup_keep_complete`) and its own names (`BackupNames.Kind`), so one never deletes the other.
+
 ## 3. Walkthrough: marking a habit done from the Habits tab
 
 The user taps the **"Done today"** check button on *Read 20 pages*.
@@ -1941,7 +1972,8 @@ ten `mipmap-*dpi/ic_launcher*.webp` images (replaced by the logo, §2.14).
 | `data/entity/GlossaryEntity.kt`, `data/dao/GlossaryDao.kt`, `data/repository/GlossaryRepository.kt` | Rewritten definitions (§2.60). |
 | `ui/settings/GlossaryScreen.kt` | Settings › Glossary and its view model (§2.60). |
 | `domain/ReminderToday.kt` | Which items have a reminder today, for the Reminder chip (§2.63). |
-| `domain/BackupNames.kt`, `data/backup/AutoBackupRepository.kt`, `AutoBackupWorker.kt` | Daily backups to a chosen folder (§2.64). |
+| `domain/BackupNames.kt`, `data/backup/AutoBackupRepository.kt`, `AutoBackupWorker.kt` | Daily backups to a chosen folder (§2.64, §2.89). |
+| `data/backup/CompleteBackup.kt` | The complete backup: every table and setting in one zip, and restoring it (§2.89). |
 | `domain/ThinkRoute.kt`, `domain/ThinkAnalysis.kt` | Think mode's route and checks (§2.62). |
 | `data/backup/IdeaNetwork.kt`, `ui/idea/IdeaPlacePicker.kt` | A network of ideas to and from a file, and the picker of where it goes (§2.78). |
 | `data/backup/WordOutline.kt`, `data/backup/IdeaImportPreview.kt`, `ui/idea/IdeaImportPreviewDialog.kt` | Ideas from a Word outline, and the preview shown before any import of ideas (§2.80). |

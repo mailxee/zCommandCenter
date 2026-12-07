@@ -13,6 +13,7 @@ import com.example.xcommandcenter.data.bin.RecycleBin
 import com.example.xcommandcenter.data.prefs.BinPrefsRepository
 import com.example.xcommandcenter.data.backup.BackupRepository
 import com.example.xcommandcenter.data.backup.AutoBackupRepository
+import com.example.xcommandcenter.data.backup.CompleteBackup
 import com.example.xcommandcenter.data.db.AppDatabase
 import com.example.xcommandcenter.data.prefs.CollapsedPlansRepository
 import com.example.xcommandcenter.data.prefs.ItemStyleRepository
@@ -90,7 +91,8 @@ class AppContainer(context: Context) {
     val backupRepository = BackupRepository(
         context, database.backupDao(), reminderRepository, tabOrderRepository, itemStyleRepository, scheduleChoiceRepository, modeRepository,
     )
-    val autoBackupRepository = AutoBackupRepository(context, backupRepository)
+    val completeBackup = CompleteBackup(context, database, reminderRepository)
+    val autoBackupRepository = AutoBackupRepository(context, backupRepository, completeBackup)
     val shareAccessRepository = ShareAccessRepository(context)
     val handoffGate = HandoffGate(context.packageManager, context.packageName, shareAccessRepository)
     /** Read by `ShareProvider` for apps the user allowed. */

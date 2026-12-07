@@ -54,6 +54,7 @@ class SettingsViewModel(
     private val autoBackup: AutoBackupRepository,
     private val shareAccess: ShareAccessRepository,
     private val mapPrefs: MapPrefsRepository,
+    private val complete: com.example.xcommandcenter.data.backup.CompleteBackup,
 ) : ViewModel() {
 
     /** Tabs left off the main screen. */
@@ -111,6 +112,14 @@ class SettingsViewModel(
 
     fun setBackupKeep(keep: Int) {
         viewModelScope.launch { autoBackup.setKeep(keep) }
+    }
+
+    fun setBackupKeepComplete(keep: Int) {
+        viewModelScope.launch { autoBackup.setKeepComplete(keep) }
+    }
+
+    fun setBackupWhat(what: com.example.xcommandcenter.data.backup.BackupWhat) {
+        viewModelScope.launch { autoBackup.setWhat(what) }
     }
 
     fun backUpNow() {
@@ -268,6 +277,20 @@ class SettingsViewModel(
             append("Imported $count ${if (count == 1) "item" else "items"}.")
             if (result.skipped > 0) append(" Skipped ${result.skipped} rows that referred to missing items.")
         }
+    }
+
+    /** Suggested name for a complete backup, e.g. "Manage Everything complete 2026-12-07.zip". */
+    fun completeFileName(): String = com.example.xcommandcenter.domain.BackupNames.forDay(LocalDate.now(), com.example.xcommandcenter.domain.BackupNames.Kind.COMPLETE)
+
+    fun saveComplete(uri: Uri) = run("Backup failed") {
+        complete.write(uri)
+        "Complete backup saved."
+    }
+
+    fun restoreComplete(uri: Uri) = run("Restore failed") {
+        val restored = complete.restore(uri)
+        val day = restored.createdAt?.let { runCatching { java.time.Instant.parse(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate() }.getOrNull() }
+        "Restored the complete backup" + (day?.let { " from $it" } ?: "") + "."
     }
 
     fun deleteEverything() = run("Delete failed") {

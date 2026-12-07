@@ -1,6 +1,8 @@
 package com.example.xcommandcenter.ui.settings
 
 import com.example.xcommandcenter.ui.common.XLSX_MIME
+import com.example.xcommandcenter.data.backup.BackupWhat
+import com.example.xcommandcenter.data.backup.CompleteBackup
 import com.example.xcommandcenter.domain.BackupNames
 import androidx.compose.material3.Switch
 import com.example.xcommandcenter.ui.common.KindIcon
@@ -103,6 +105,13 @@ fun SettingsScreen(
     val snackbar = remember { SnackbarHostState() }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var pendingImport by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var pendingRestore by rememberSaveable { mutableStateOf<Uri?>(null) }
+    val saveCompleteLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(CompleteBackup.MIME)) { uri ->
+        uri?.let(viewModel::saveComplete)
+    }
+    val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        pendingRestore = uri
+    }
     var editingStyle by rememberSaveable { mutableStateOf<String?>(null) }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(XLSX_MIME)) { uri ->
         uri?.let(viewModel::export)
@@ -314,7 +323,7 @@ fun SettingsScreen(
 
             SectionTitle("Data")
             Text(
-                "Export saves everything to an Excel workbook: one sheet per tab, plus chapters, habit history, links, tags, reminders " +
+                "Export saves your items to an Excel workbook you can read and edit: one sheet per tab, plus chapters, habit history, links, tags, reminders " +
                     "and these settings (tab order and item styles). " +
                     "Importing a workbook replaces all current data.",
                 style = MaterialTheme.typography.bodyMedium,
@@ -328,6 +337,19 @@ fun SettingsScreen(
                     Text("Import from Excel")
                 }
             }
+            Text(
+                "A complete backup also keeps what the workbook doesn't: revision progress, the recycle bin, how each map is arranged, " +
+                    "and every setting. It is one .zip file, for restoring this app, not for reading.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { saveCompleteLauncher.launch(viewModel.completeFileName()) }, enabled = !viewModel.busy) {
+                    Text("Save complete backup")
+                }
+                OutlinedButton(onClick = { restoreLauncher.launch(arrayOf(CompleteBackup.MIME, "application/x-zip-compressed", "application/octet-stream")) }, enabled = !viewModel.busy) {
+                    Text("Restore")
+                }
+            }
             Button(
                 onClick = { confirmDelete = true },
                 enabled = !viewModel.busy,
@@ -338,6 +360,24 @@ fun SettingsScreen(
             ) { Text("Delete everything") }
             DailyBackupSettings(viewModel)
         }
+    }
+
+    pendingRestore?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { pendingRestore = null },
+            title = { Text("Restore the complete backup?") },
+            text = {
+                Text(
+                    "Everything in the app, every item and every setting, will be replaced by the backup. " +
+                        "The daily backup's own settings stay as they are on this phone. " +
+                        "Save a complete backup first if you want to keep the current data.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { pendingRestore = null; viewModel.restoreComplete(uri) }) { Text("Restore") }
+            },
+            dismissButton = { TextButton(onClick = { pendingRestore = null }) { Text("Cancel") } },
+        )
     }
 
     pendingImport?.let { uri ->
@@ -602,6 +642,23 @@ private fun LinkLabelsSettings(viewModel: SettingsViewModel) {
     }
 }
 
+/** How many of one kind of daily backup to keep. */
+@Composable
+private fun KeepChoices(label: String, keep: Int, set: (Int) -> Unit) {
+    Text(label, style = MaterialTheme.typography.bodyMedium)
+    val choices = BackupNames.keepChoices
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        choices.forEachIndexed { i, n ->
+            SegmentedButton(
+                selected = keep == n,
+                onClick = { set(n) },
+                shape = SegmentedButtonDefaults.itemShape(i, choices.size),
+                icon = {},
+            ) { Text("$n") }
+        }
+    }
+}
+
 /**
  * Daily backups: a folder picked once with Android's folder picker (the phone's storage, or a
  * cloud app that offers folders), how many to keep, how the last one went, and "Back up now".
@@ -615,7 +672,7 @@ private fun DailyBackupSettings(viewModel: SettingsViewModel) {
     }
     SectionTitle("Daily backup")
     Text(
-        "Once a day, the same workbook as Export is saved to a folder you choose: on the phone, or in a cloud app that offers folders " +
+        "Once a day, the workbook (as Export makes), the complete backup, or both, are saved to a folder you choose: on the phone, or in a cloud app that offers folders " +
             "(such as Google Drive, OneDrive or Nextcloud). Each day's file is named by its date, and the oldest are deleted beyond the number to keep. " +
             "If a backup fails (Google Drive sometimes withdraws access), a notification tells you.",
         style = MaterialTheme.typography.bodyMedium,
@@ -637,18 +694,19 @@ private fun DailyBackupSettings(viewModel: SettingsViewModel) {
                 }
                 Switch(checked = settings.enabled && settings.folder != null, enabled = settings.folder != null, onCheckedChange = viewModel::setAutoBackup)
             }
-            Text("Backups to keep", style = MaterialTheme.typography.bodyMedium)
-            val choices = BackupNames.keepChoices
+            Text("Save", style = MaterialTheme.typography.bodyMedium)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                choices.forEachIndexed { i, n ->
+                BackupWhat.entries.forEachIndexed { i, w ->
                     SegmentedButton(
-                        selected = settings.keep == n,
-                        onClick = { viewModel.setBackupKeep(n) },
-                        shape = SegmentedButtonDefaults.itemShape(i, choices.size),
+                        selected = settings.what == w,
+                        onClick = { viewModel.setBackupWhat(w) },
+                        shape = SegmentedButtonDefaults.itemShape(i, BackupWhat.entries.size),
                         icon = {},
-                    ) { Text("$n") }
+                    ) { Text(w.label) }
                 }
             }
+            if (settings.what.workbook) KeepChoices(if (settings.what.complete) "Workbooks to keep" else "Backups to keep", settings.keep, viewModel::setBackupKeep)
+            if (settings.what.complete) KeepChoices(if (settings.what.workbook) "Complete backups to keep" else "Backups to keep", settings.keepComplete, viewModel::setBackupKeepComplete)
             if (settings.lastRun > 0) {
                 val time = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(settings.lastRun))
                 Text(

@@ -31,11 +31,22 @@ data class AutoBackupSettings(
     /** The folder chosen with Android's folder picker, as a tree URI; null until one is chosen. */
     val folder: String? = null,
     val keep: Int = BackupNames.DEFAULT_KEEP,
+    /** What each day's backup saves: the workbook, the complete backup, or both (§2.89). */
+    val what: BackupWhat = BackupWhat.WORKBOOK,
+    /** How many complete backups to keep, counted apart from the workbooks. */
+    val keepComplete: Int = BackupNames.DEFAULT_KEEP,
     /** When the last backup ran, epoch millis; 0 for never. */
     val lastRun: Long = 0,
     /** Null when the last backup worked; otherwise what went wrong, in words. */
     val lastError: String? = null,
 )
+
+/** What the daily backup saves. */
+enum class BackupWhat(val label: String, val workbook: Boolean, val complete: Boolean) {
+    WORKBOOK("Workbook", true, false),
+    COMPLETE("Complete", false, true),
+    BOTH("Both", true, true),
+}
 
 /**
  * Daily backups to a folder the user picks (local storage, or a cloud app that offers folders): the
@@ -43,10 +54,12 @@ data class AutoBackupSettings(
  * and deleting older ones. Other files in the folder are never touched. WorkManager runs it once a
  * day, also when the app is closed; see [AutoBackupWorker].
  */
-class AutoBackupRepository(private val context: Context, private val backup: BackupRepository) {
+class AutoBackupRepository(private val context: Context, private val backup: BackupRepository, private val complete: CompleteBackup) {
     private val enabledKey = booleanPreferencesKey("auto_backup_on")
     private val folderKey = stringPreferencesKey("auto_backup_folder")
     private val keepKey = intPreferencesKey("auto_backup_keep")
+    private val whatKey = stringPreferencesKey("auto_backup_what")
+    private val keepCompleteKey = intPreferencesKey("auto_backup_keep_complete")
     private val lastRunKey = longPreferencesKey("auto_backup_last_run")
     private val lastErrorKey = stringPreferencesKey("auto_backup_last_error")
 
@@ -55,6 +68,8 @@ class AutoBackupRepository(private val context: Context, private val backup: Bac
             enabled = p[enabledKey] ?: false,
             folder = p[folderKey],
             keep = p[keepKey] ?: BackupNames.DEFAULT_KEEP,
+            what = BackupWhat.entries.firstOrNull { it.name == p[whatKey] } ?: BackupWhat.WORKBOOK,
+            keepComplete = p[keepCompleteKey] ?: BackupNames.DEFAULT_KEEP,
             lastRun = p[lastRunKey] ?: 0,
             lastError = p[lastErrorKey],
         )
@@ -81,6 +96,14 @@ class AutoBackupRepository(private val context: Context, private val backup: Bac
 
     suspend fun setKeep(keep: Int) {
         context.settingsStore.edit { it[keepKey] = keep }
+    }
+
+    suspend fun setKeepComplete(keep: Int) {
+        context.settingsStore.edit { it[keepCompleteKey] = keep }
+    }
+
+    suspend fun setWhat(what: BackupWhat) {
+        context.settingsStore.edit { it[whatKey] = what.name }
     }
 
     /** Registers the daily job when backups are on (keeping one already registered), or cancels it. */
@@ -196,15 +219,19 @@ class AutoBackupRepository(private val context: Context, private val backup: Bac
             )?.use { c ->
                 buildList { while (c.moveToNext()) add(c.getString(1) to DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0))) }
             } ?: error("The folder can't be read. Choose it again.")
-            val name = BackupNames.forDay(today)
-            val target = list().firstOrNull { it.first == name }?.second
-                ?: DocumentsContract.createDocument(resolver, parent, XLSX_MIME, name)
-                ?: error("A file can't be made in the folder")
-            backup.export(target)
-            val existing = list()
-            BackupNames.toDelete(existing.map { it.first }, s.keep).forEach { old ->
-                existing.firstOrNull { it.first == old }?.second?.let { DocumentsContract.deleteDocument(resolver, it) }
+            suspend fun save(kind: BackupNames.Kind, mime: String, keep: Int, write: suspend (Uri) -> Unit) {
+                val name = BackupNames.forDay(today, kind)
+                val target = list().firstOrNull { it.first == name }?.second
+                    ?: DocumentsContract.createDocument(resolver, parent, mime, name)
+                    ?: error("A file can't be made in the folder")
+                write(target)
+                val existing = list()
+                BackupNames.toDelete(existing.map { it.first }, keep, kind).forEach { old ->
+                    existing.firstOrNull { it.first == old }?.second?.let { DocumentsContract.deleteDocument(resolver, it) }
+                }
             }
+            if (s.what.workbook) save(BackupNames.Kind.WORKBOOK, XLSX_MIME, s.keep) { backup.export(it) }
+            if (s.what.complete) save(BackupNames.Kind.COMPLETE, CompleteBackup.MIME, s.keepComplete) { complete.write(it) }
         }
         context.settingsStore.edit { p ->
             p[lastRunKey] = System.currentTimeMillis()
