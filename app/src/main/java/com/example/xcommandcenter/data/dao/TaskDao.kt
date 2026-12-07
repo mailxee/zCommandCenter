@@ -56,6 +56,9 @@ interface TaskDao : ItemCleanup {
     /** Unticks the task, which forgets when it was completed. */
     suspend fun reopen(id: Long) = setCompleted(id, false, null)
 
+    @Query("UPDATE tasks SET updatedAt = :at WHERE id = :id")
+    suspend fun touch(id: Long, at: Long)
+
     @Query("UPDATE tasks SET nextCreated = 1 WHERE id = :id")
     suspend fun markNextCreated(id: Long)
 

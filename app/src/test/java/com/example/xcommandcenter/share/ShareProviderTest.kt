@@ -44,7 +44,9 @@ class ShareProviderTest {
             }
         }
         assertTrue("completedAt" in columns.getValue("tasks"))
-        assertEquals(listOf("habitId", "date", "markedAt"), columns.getValue("habit_marks"))
+        assertEquals(listOf("habitId", "date", "markedAt", "minutes"), columns.getValue("habit_marks"))
+        assertTrue("updatedAt" in columns.getValue("tasks"))
+        assertTrue(listOf("recordTime", "targetMinutes").all { it in columns.getValue("habits") })
         assertEquals(listOf("type", "itemId", "tagId"), columns.getValue("item_tags"))
         assertEquals(listOf("contract_version", "db_version", "app_version", "app_version_code"), columns.getValue("meta"))
         println(columns.entries.joinToString("\n") { (path, names) -> "/$path: ${names.joinToString()}" })

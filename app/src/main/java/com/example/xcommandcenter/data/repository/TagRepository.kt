@@ -31,6 +31,14 @@ class TagRepository(private val dao: TagDao) {
     /** A tag no item carries any more is deleted. */
     suspend fun remove(ref: ItemRef, tagId: Long) = dao.removeTag(ref.type, ref.id, tagId)
 
+    /** The tag named [name], if there is one. */
+    suspend fun find(name: String): TagEntity? = dao.findByName(name)
+
+    /** Takes the tag named [name] off [ref], if it has it. */
+    suspend fun removeByName(ref: ItemRef, name: String) {
+        dao.findByName(name)?.let { dao.removeTag(ref.type, ref.id, it.id) }
+    }
+
     companion object {
         const val MAX_LENGTH = 30
     }

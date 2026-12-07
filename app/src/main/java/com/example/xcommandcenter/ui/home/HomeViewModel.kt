@@ -790,6 +790,53 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         message = null
     }
 
+    /** Archiving untouched tasks (§2.92): the tasks it would archive, while it asks first. */
+    var archiveAsk by mutableStateOf<List<TaskEntity>?>(null)
+        private set
+
+    /** How many days untouched before a task is archived, for the question. */
+    val archiveDays: StateFlow<Int> = container.archivePrefsRepository.days.stateIn(com.example.xcommandcenter.domain.TaskArchive.DEFAULT_DAYS)
+
+    fun askArchive() {
+        viewModelScope.launch {
+            val archived = tagsRepo.observeTagsByItem().first()
+                .filter { (ref, tags) -> ref.type == ItemType.TASK && tags.any { it.name == com.example.xcommandcenter.domain.TaskArchive.TAG } }
+                .keys.map { it.id }.toSet()
+            val found = com.example.xcommandcenter.domain.TaskArchive.candidates(
+                tasksRepo.observeAll().first(), archived, container.archivePrefsRepository.days.first(), System.currentTimeMillis(), LocalDate.now(),
+            )
+            if (found.isEmpty()) message = "No tasks to archive: every open task was changed within ${archiveDays.value} days." else archiveAsk = found
+        }
+    }
+
+    fun confirmArchive() {
+        val tasks = archiveAsk ?: return
+        archiveAsk = null
+        viewModelScope.launch {
+            tasks.forEach { tagsRepo.add(ItemRef(ItemType.TASK, it.id), com.example.xcommandcenter.domain.TaskArchive.TAG) }
+            message = if (tasks.size == 1) "Archived 1 task." else "Archived ${tasks.size} tasks."
+        }
+    }
+
+    fun cancelArchive() {
+        archiveAsk = null
+    }
+
+    /** The Archived tag, switched off once per session when Settings says it starts that way. */
+    private val archivedHidden = mutableSetOf<Long>()
+
+    init {
+        viewModelScope.launch {
+            combine(allTags, container.archivePrefsRepository.hiddenByDefault, ::Pair).collect { (tags, hidden) ->
+                val id = tags.firstOrNull { it.name == com.example.xcommandcenter.domain.TaskArchive.TAG }?.id ?: return@collect
+                if (hidden && archivedHidden.add(id)) {
+                    selectedTagIds.value -= id
+                    excludedTagIds.value += id
+                }
+            }
+        }
+    }
+
     /** What was last moved to the recycle bin, from any screen, for a snackbar with Undo (§2.83). */
     val lastBinned = container.recycleBin.lastKept
 

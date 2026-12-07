@@ -55,7 +55,22 @@ class SettingsViewModel(
     private val shareAccess: ShareAccessRepository,
     private val mapPrefs: MapPrefsRepository,
     private val complete: com.example.xcommandcenter.data.backup.CompleteBackup,
+    private val archivePrefs: com.example.xcommandcenter.data.prefs.ArchivePrefsRepository,
 ) : ViewModel() {
+
+    /** Archiving tasks (§2.92). */
+    val archiveDays: StateFlow<Int> = archivePrefs.days
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), com.example.xcommandcenter.domain.TaskArchive.DEFAULT_DAYS)
+    val archiveHidden: StateFlow<Boolean> = archivePrefs.hiddenByDefault
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    fun setArchiveDays(days: Int) {
+        viewModelScope.launch { archivePrefs.setDays(days) }
+    }
+
+    fun setArchiveHidden(hidden: Boolean) {
+        viewModelScope.launch { archivePrefs.setHiddenByDefault(hidden) }
+    }
 
     /** Tabs left off the main screen. */
     val hiddenTabs: StateFlow<Set<ItemType>> = tabOrderRepository.hidden

@@ -1761,6 +1761,41 @@ for reading.
   Workbook as before). Each kind has its own number to keep (`auto_backup_keep`,
   `auto_backup_keep_complete`) and its own names (`BackupNames.Kind`), so one never deletes the other.
 
+### 2.90 Time taken on habits
+
+A habit can record how long each session took (`HabitEntity.recordTime`, an optional
+`targetMinutes`; `HabitMarkEntity.minutes`, database version 19).
+
+- **Asking.** Every mark of a positive habit that records time goes through
+  `ui/common/HabitMarker.kt`: the Habits tab, a card's 7-day row (past days too), linked-item
+  rows, plan rows and the habit's calendar. It marks first, then asks in `HabitTimeDialog`
+  (quick chips, Hours and Minutes); Skip keeps the mark without a time. Long-pressing a done day on
+  the calendar edits its time. There is no timer, and the target never decides whether a day is done.
+- **Stats** (`domain/HabitTime.kt`): this week (Monday start) and month totals, the average per
+  timed session and how many reached the target, shown on the habit's screen; cards show "Today: X".
+- **Elsewhere.** The workbook gains "Record time" and "Target minutes" (Habits) and "Minutes"
+  (Habit history). The MARK_HABIT hand-off takes an optional `minutes` extra (1–1440), kept for
+  positive habits and named in the question. Data sharing shows the new columns.
+
+### 2.91 Habits under their plans
+
+The Plans tab lists a plan's linked habits as rows under it (`PlanTreeItem.Habit`), after its
+tasks and before its sub-plans, with the "Done today" button when due. They follow the tag bar and
+search like tasks, fold with the plan (counted in its "hidden" line) and no longer appear among
+the plan's other links.
+
+### 2.92 Archiving untouched tasks
+
+- **What changed when.** `TaskEntity.updatedAt` is set on every edit, tick and checklist change
+  (`TaskRepository.save`, `setCompleted`); older tasks fall back to the later of created and completed.
+- **Archiving** (Tasks tab ⋮ › "Archive untouched tasks…", asks first): open, non-repeating tasks
+  not due after today and unchanged for more than N days (`domain/TaskArchive.kt`) get the
+  "Archived" tag. It only runs when asked.
+- **Touching** an archived task removes the tag (`TaskRepository`'s `touched` hook, wired in
+  `AppContainer`).
+- **Settings › Tasks** (`ArchivePrefsRepository`): "Archive after" (default 30 days) and "Hide
+  archived tasks at first" (default on), which crosses out the Archived chip once per session.
+
 ## 3. Walkthrough: marking a habit done from the Habits tab
 
 The user taps the **"Done today"** check button on *Read 20 pages*.
@@ -1974,6 +2009,10 @@ ten `mipmap-*dpi/ic_launcher*.webp` images (replaced by the logo, §2.14).
 | `domain/ReminderToday.kt` | Which items have a reminder today, for the Reminder chip (§2.63). |
 | `domain/BackupNames.kt`, `data/backup/AutoBackupRepository.kt`, `AutoBackupWorker.kt` | Daily backups to a chosen folder (§2.64, §2.89). |
 | `data/backup/CompleteBackup.kt` | The complete backup: every table and setting in one zip, and restoring it (§2.89). |
+| `data/prefs/ArchivePrefsRepository.kt` | The archiving settings: days and whether the tag starts hidden (§2.92). |
+| `domain/TaskArchive.kt` | Which tasks archiving tags (§2.92). |
+| `domain/HabitTime.kt` | Formatting habit times and their week, month and target stats (§2.90). |
+| `ui/common/HabitMarker.kt` | Marks a habit done everywhere and asks for the time taken (§2.90). |
 | `domain/ThinkRoute.kt`, `domain/ThinkAnalysis.kt` | Think mode's route and checks (§2.62). |
 | `data/backup/IdeaNetwork.kt`, `ui/idea/IdeaPlacePicker.kt` | A network of ideas to and from a file, and the picker of where it goes (§2.78). |
 | `data/backup/WordOutline.kt`, `data/backup/IdeaImportPreview.kt`, `ui/idea/IdeaImportPreviewDialog.kt` | Ideas from a Word outline, and the preview shown before any import of ideas (§2.80). |

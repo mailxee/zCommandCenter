@@ -14,6 +14,10 @@ import com.example.xcommandcenter.data.prefs.BinPrefsRepository
 import com.example.xcommandcenter.data.backup.BackupRepository
 import com.example.xcommandcenter.data.backup.AutoBackupRepository
 import com.example.xcommandcenter.data.backup.CompleteBackup
+import com.example.xcommandcenter.domain.ItemType
+import com.example.xcommandcenter.domain.ItemRef
+import com.example.xcommandcenter.domain.TaskArchive
+import com.example.xcommandcenter.data.prefs.ArchivePrefsRepository
 import com.example.xcommandcenter.data.db.AppDatabase
 import com.example.xcommandcenter.data.prefs.CollapsedPlansRepository
 import com.example.xcommandcenter.data.prefs.ItemStyleRepository
@@ -72,7 +76,10 @@ class AppContainer(context: Context) {
     val recycleBin = RecycleBin(database, database.binDao(), binPrefsRepository) { reminderRepository }
     private val scheduleChoiceRepository = ScheduleChoiceRepository(context)
     val scheduleRepository: ScheduleRepository = ScheduleRepository(database.scheduleDao(), scheduleChoiceRepository) { reminderRepository }
-    val taskRepository = TaskRepository(database.taskDao(), reminderRepository, bin = recycleBin)
+    val archivePrefsRepository = ArchivePrefsRepository(context)
+    val taskRepository = TaskRepository(database.taskDao(), reminderRepository, bin = recycleBin) { id ->
+        tagRepository.removeByName(ItemRef(ItemType.TASK, id), TaskArchive.TAG)
+    }
     val habitRepository = HabitRepository(database.habitDao(), reminderRepository, bin = recycleBin)
     val planRepository = PlanRepository(database.planDao(), reminderRepository, bin = recycleBin)
     val noteRepository = NoteRepository(database.noteDao(), reminderRepository, bin = recycleBin)

@@ -181,6 +181,22 @@ fun HomeScreen(
             }
         }
     }
+    viewModel.archiveAsk?.let { tasks ->
+        val days by viewModel.archiveDays.collectAsStateWithLifecycle()
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = viewModel::cancelArchive,
+            title = { Text(if (tasks.size == 1) "Archive 1 task?" else "Archive ${tasks.size} tasks?") },
+            text = {
+                Text(
+                    (if (tasks.size == 1) "One open task hasn't" else "${tasks.size} open tasks haven't") +
+                        " been changed for more than $days days. They get the Archived tag; nothing is deleted. " +
+                        "Repeating tasks and tasks due later aren't included. Changing or ticking a task takes the tag off again.",
+                )
+            },
+            confirmButton = { TextButton(onClick = viewModel::confirmArchive) { Text("Archive") } },
+            dismissButton = { TextButton(onClick = viewModel::cancelArchive) { Text("Cancel") } },
+        )
+    }
     viewModel.message?.let { text ->
         LaunchedEffect(text) {
             snackbar.showSnackbar(text, withDismissAction = true, duration = SnackbarDuration.Long)
@@ -265,6 +281,10 @@ fun HomeScreen(
                                 }
                                 DropdownMenuItem(text = { Text("Show all linked items") }, onClick = { menu = false; viewModel.foldLinks(open = true) })
                                 DropdownMenuItem(text = { Text("Hide all linked items") }, onClick = { menu = false; viewModel.foldLinks(open = false) })
+                                if (selected == ItemType.TASK) {
+                                    HorizontalDivider()
+                                    DropdownMenuItem(text = { Text("Archive untouched tasks…") }, onClick = { menu = false; viewModel.askArchive() })
+                                }
                                 if (selected == ItemType.IDEA) {
                                 HorizontalDivider()
                                 DropdownMenuItem(

@@ -46,6 +46,9 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -298,6 +301,8 @@ fun SettingsScreen(
                     Text("Open", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 }
             }
+
+            TaskArchiveSettings(viewModel)
 
             SectionTitle("Recycle bin")
             val binDays by binViewModel.days.collectAsStateWithLifecycle()
@@ -640,6 +645,50 @@ private fun LinkLabelsSettings(viewModel: SettingsViewModel) {
             },
         )
     }
+}
+
+/** Archiving tasks (§2.92): after how long untouched, and whether the Archived tag starts switched off. */
+@Composable
+private fun TaskArchiveSettings(viewModel: SettingsViewModel) {
+    val days by viewModel.archiveDays.collectAsStateWithLifecycle()
+    val hidden by viewModel.archiveHidden.collectAsStateWithLifecycle()
+    var open by remember { mutableStateOf(false) }
+    SectionTitle("Archiving tasks")
+    Text(
+        "Archive untouched tasks, in the Tasks tab's ⋮ menu, gives the Archived tag to open tasks not changed for this long. " +
+            "Repeating tasks and tasks due later are left out, and nothing is deleted.",
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text("Archive after", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Box {
+            TextButton(onClick = { open = true }) { Text("${archiveDaysText(days)} ▾") }
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                com.example.xcommandcenter.domain.TaskArchive.CHOICES.forEach { n ->
+                    DropdownMenuItem(text = { Text(archiveDaysText(n)) }, onClick = { open = false; viewModel.setArchiveDays(n) })
+                }
+            }
+        }
+    }
+    Row(
+        Modifier.fillMaxWidth().clickable { viewModel.setArchiveHidden(!hidden) },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Hide archived tasks at first", style = MaterialTheme.typography.bodyLarge)
+            Text(
+                "The Archived tag starts switched off (crossed out) at the top of the Tasks tab. Tap it to show them.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = hidden, onCheckedChange = null)
+    }
+}
+
+private fun archiveDaysText(n: Int) = when (n) {
+    365 -> "1 year"
+    else -> "$n days"
 }
 
 /** How many of one kind of daily backup to keep. */

@@ -16,6 +16,8 @@ class TaskRepository(
     private val dao: TaskDao,
     private val reminders: ReminderRepository,
     private val bin: RecycleBin? = null,
+    /** Runs when a task is changed: takes the Archived tag off it, so it shows again (§2.92). */
+    private val touched: suspend (Long) -> Unit = {},
 ) {
     fun observeAll(): Flow<List<TaskEntity>> = dao.observeAll()
 
@@ -48,11 +50,13 @@ class TaskRepository(
             completedAt = stored?.completedAt,
             nextCreated = stored?.nextCreated ?: false,
             sortOrder = stored?.sortOrder ?: dao.newSortOrder(),
+            updatedAt = System.currentTimeMillis(),
         )
         val id = if (task.id == 0L) dao.insert(toWrite) else task.id.also { dao.update(toWrite) }
         dao.replaceChecklist(id, checklist)
         reminders.replace(ItemRef(ItemType.TASK, id), reminderTimes)
         if (task.completed != wasCompleted) setCompleted(id, task.completed)
+        if (stored != null) touched(id)
         return id
     }
 
@@ -64,6 +68,8 @@ class TaskRepository(
             dao.reopen(id)
             null
         }
+        dao.touch(id, System.currentTimeMillis())
+        touched(id)
         nextId?.let { reminders.sync(ItemRef(ItemType.TASK, it)) }
         if (completed) reminders.dropCarriedOfCompleted()
         return nextId
