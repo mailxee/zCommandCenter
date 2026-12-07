@@ -571,7 +571,7 @@ private fun LinkModeStatus(viewModel: HomeViewModel, onMap: (ItemRef?) -> Unit) 
  * with it; both stay on when switching tabs. Shows "Untagged" (items without tags) and the tags
  * used on [tab]'s items, plus any tag in use by the filter, so it can always be turned off. The chips wrap onto more lines, so every tag stays on screen.
  * Every tab has "Reminder" (items with a reminder going off today, see [TagFilter.reminder]).
- * The Tasks tab also has "Past due" and "Completed" (see [TaskStatusFilter]), and the Ideas tab a
+ * The Tasks tab also has "Past due", "Completed" and "Unlinked" (no plan; see [TaskStatusFilter]), and the Ideas tab a
  * chip per kind (see [IdeaKindFilter]), which work the same way.
  */
 @Composable
@@ -628,6 +628,7 @@ private fun TagFilterBar(viewModel: HomeViewModel, tab: ItemType) {
             listOf(
                 Triple(TaskStatusFilter.Chip.PAST_DUE, "Past due", R.drawable.ic_past_due),
                 Triple(TaskStatusFilter.Chip.COMPLETED, "Completed", R.drawable.ic_completed),
+                Triple(TaskStatusFilter.Chip.UNLINKED, "Unlinked", R.drawable.ic_link_off),
             ).forEach { (chip, label, icon) ->
                 TagChip(
                     label = label,

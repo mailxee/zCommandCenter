@@ -54,4 +54,18 @@ class TaskStatusFilterTest {
         assertEquals(TaskStatusFilter(), TaskStatusFilter().hold(Chip.PAST_DUE).tap(Chip.PAST_DUE))
         assertEquals(TaskStatusFilter(ChipState.HIDDEN), TaskStatusFilter().tap(Chip.PAST_DUE).hold(Chip.PAST_DUE))
     }
+
+    @Test
+    fun unlinkedShowsOrHidesTasksInNoPlanAndKeepsTheOtherChips() {
+        val only = TaskStatusFilter().tap(Chip.UNLINKED)
+        assertTrue(only.matches(false, null, today, inPlan = false))
+        assertFalse(only.matches(false, null, today, inPlan = true))
+        val hidden = TaskStatusFilter().hold(Chip.UNLINKED)
+        assertTrue(hidden.matches(false, null, today, inPlan = true))
+        assertFalse(hidden.matches(false, null, today, inPlan = false))
+        val both = TaskStatusFilter().tap(Chip.PAST_DUE).tap(Chip.UNLINKED)
+        assertEquals(TaskStatusFilter(pastDue = ChipState.ONLY, unlinked = ChipState.ONLY), both)
+        assertFalse(both.matches(false, today, today, inPlan = false))
+        assertEquals(TaskStatusFilter(), only.tap(Chip.UNLINKED))
+    }
 }

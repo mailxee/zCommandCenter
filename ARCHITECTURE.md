@@ -1796,7 +1796,14 @@ the plan's other links.
 - **Settings › Tasks** (`ArchivePrefsRepository`): "Archive after" (default 30 days) and "Hide
   archived tasks at first" (default on), which crosses out the Archived chip once per session.
 
-## 3. Walkthrough: marking a habit done from the Habits tab
+### 2.93 The "Unlinked" chip
+
+The Tasks tab's filter bar has a built-in "Unlinked" chip beside "Past due" and "Completed"
+(`TaskStatusFilter.unlinked`): tap shows only tasks linked to no plan, press and hold hides them,
+and it combines with the other chips and tags. It is a chip rather than a real tag, so it never
+needs keeping up to date: linking a task to a plan takes it out at once. Links to any plan count,
+completed or not, whatever the link mode (`HomeViewModel.planTaskIds`).
+: marking a habit done from the Habits tab
 
 The user taps the **"Done today"** check button on *Read 20 pages*.
 

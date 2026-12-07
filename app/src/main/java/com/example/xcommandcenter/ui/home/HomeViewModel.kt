@@ -204,6 +204,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     val showCompletedTasks: StateFlow<Boolean> = taskSortRepo.showCompleted.stateIn(true)
 
     private val pastDueChip = MutableStateFlow(ChipState.ANY)
+    private val unlinkedChip = MutableStateFlow(ChipState.ANY)
     private val completedOnly = MutableStateFlow(false)
 
     /**
@@ -211,8 +212,8 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
      * (it was the "Completed tasks" switch); the rest lasts like tag choices.
      */
     val taskStatus: StateFlow<TaskStatusFilter> =
-        combine(pastDueChip, completedOnly, showCompletedTasks) { pastDue, only, show ->
-            TaskStatusFilter(pastDue, if (only) ChipState.ONLY else if (!show) ChipState.HIDDEN else ChipState.ANY)
+        combine(pastDueChip, completedOnly, showCompletedTasks, unlinkedChip) { pastDue, only, show, unlinked ->
+            TaskStatusFilter(pastDue, if (only) ChipState.ONLY else if (!show) ChipState.HIDDEN else ChipState.ANY, unlinked)
         }.stateIn(TaskStatusFilter())
 
     fun tapTaskStatus(chip: TaskStatusFilter.Chip) = setTaskStatus(taskStatus.value.tap(chip))
@@ -221,6 +222,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
 
     private fun setTaskStatus(filter: TaskStatusFilter) {
         pastDueChip.value = filter.pastDue
+        unlinkedChip.value = filter.unlinked
         completedOnly.value = filter.completed == ChipState.ONLY
         val show = filter.completed != ChipState.HIDDEN
         if (show != showCompletedTasks.value) setShowCompletedTasks(show)
@@ -231,6 +233,11 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         all.count { it.completed && network.has(ItemRef(ItemType.TASK, it.id)) }
     }.stateIn(0)
 
+    /** Ids of the tasks linked to any plan, whatever the link mode: the "Unlinked" chip shows the rest (§2.93). */
+    private val planTaskIds: Flow<Set<Long>> = linksByOwner.map { links ->
+        links.filterKeys { it.type == ItemType.PLAN }.values.flatten().filter { it.type == ItemType.TASK }.map { it.id }.toSet()
+    }
+
     /** Open tasks first, then by the chosen key; Critical is the highest priority. */
     val tasks: StateFlow<List<TaskEntity>> =
         combine(
@@ -238,8 +245,8 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
             taskSort,
             combine(repeatFilter, taskStatus, ::Pair),
             combine(tagFilter, search, network, ::Triple),
-            combine(priorityFilters.map { it[ItemType.TASK].orEmpty() }, today, ::Pair),
-        ) { tasks, sort, (repeat, status), (tags, search, network), (priorities, today) ->
+            combine(priorityFilters.map { it[ItemType.TASK].orEmpty() }, today, planTaskIds, ::Triple),
+        ) { tasks, sort, (repeat, status), (tags, search, network), (priorities, today, inPlans) ->
             val byDue = compareBy<TaskEntity, LocalDate?>(nullsLast()) { it.dueDate }
             val byPriority = compareByDescending<TaskEntity> { it.priority.ordinal }
             val order = when (sort) {
@@ -248,7 +255,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                 TaskSort.CUSTOM -> compareBy { it.sortOrder }
             }
             tasks.filter {
-                network.has(ItemRef(ItemType.TASK, it.id)) && status.matches(it.completed, it.dueDate, today) && repeat.matches(it) &&
+                network.has(ItemRef(ItemType.TASK, it.id)) && status.matches(it.completed, it.dueDate, today, it.id in inPlans) && repeat.matches(it) &&
                     (priorities.isEmpty() || it.priority in priorities) && tags.matches(ItemRef(ItemType.TASK, it.id)) &&
                     search.matches(ItemRef(ItemType.TASK, it.id), it.title, it.description)
             }

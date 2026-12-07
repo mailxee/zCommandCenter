@@ -6,20 +6,28 @@ import java.time.LocalDate
 enum class ChipState { ANY, ONLY, HIDDEN }
 
 /**
- * The Tasks tab's "Past due" and "Completed" chips, which work like tags: tap to show only those
- * tasks, press and hold to hide them. A task can't be both, so showing only one turns the other's
- * "only" off.
+ * The Tasks tab's "Past due", "Completed" and "Unlinked" chips, which work like tags: tap to show
+ * only those tasks, press and hold to hide them. A task can't be both past due and completed, so
+ * showing only one of those turns the other's "only" off. "Unlinked" is a task linked to no plan (§2.93).
  */
-data class TaskStatusFilter(val pastDue: ChipState = ChipState.ANY, val completed: ChipState = ChipState.ANY) {
-    enum class Chip { PAST_DUE, COMPLETED }
+data class TaskStatusFilter(
+    val pastDue: ChipState = ChipState.ANY,
+    val completed: ChipState = ChipState.ANY,
+    val unlinked: ChipState = ChipState.ANY,
+) {
+    enum class Chip { PAST_DUE, COMPLETED, UNLINKED }
 
-    val active: Boolean get() = pastDue != ChipState.ANY || completed != ChipState.ANY
+    val active: Boolean get() = pastDue != ChipState.ANY || completed != ChipState.ANY || unlinked != ChipState.ANY
 
-    fun state(chip: Chip): ChipState = if (chip == Chip.PAST_DUE) pastDue else completed
+    fun state(chip: Chip): ChipState = when (chip) {
+        Chip.PAST_DUE -> pastDue
+        Chip.COMPLETED -> completed
+        Chip.UNLINKED -> unlinked
+    }
 
-    fun matches(completed: Boolean, dueDate: LocalDate?, today: LocalDate): Boolean {
+    fun matches(completed: Boolean, dueDate: LocalDate?, today: LocalDate, inPlan: Boolean = true): Boolean {
         val overdue = isPastDue(completed, dueDate, today)
-        return pastDue.allows(overdue) && this.completed.allows(completed)
+        return pastDue.allows(overdue) && this.completed.allows(completed) && unlinked.allows(!inPlan)
     }
 
     /** A tap: "only" on, or back to everything when the chip was on either way. */
@@ -33,9 +41,10 @@ data class TaskStatusFilter(val pastDue: ChipState = ChipState.ANY, val complete
         with(chip, if (state(chip) == ChipState.HIDDEN) ChipState.ANY else ChipState.HIDDEN)
 
     private fun with(chip: Chip, state: ChipState): TaskStatusFilter {
+        if (chip == Chip.UNLINKED) return copy(unlinked = state)
         val other = if (chip == Chip.PAST_DUE) completed else pastDue
         val otherState = if (state == ChipState.ONLY && other == ChipState.ONLY) ChipState.ANY else other
-        return if (chip == Chip.PAST_DUE) TaskStatusFilter(state, otherState) else TaskStatusFilter(otherState, state)
+        return if (chip == Chip.PAST_DUE) copy(pastDue = state, completed = otherState) else copy(pastDue = otherState, completed = state)
     }
 
     private fun ChipState.allows(flag: Boolean) = when (this) {
