@@ -144,6 +144,7 @@ fun HomeScreen(
     val open: (ItemRef) -> Unit = onOpen
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
+    com.example.xcommandcenter.ui.common.HabitTimeDialog(viewModel.habitMarker)
     viewModel.habitDayChange?.let { change ->
         // Cleared only once shown: clearing first would end this effect, and the snackbar with it.
         LaunchedEffect(change) {

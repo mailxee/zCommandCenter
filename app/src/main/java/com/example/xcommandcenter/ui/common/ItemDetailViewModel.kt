@@ -91,8 +91,11 @@ abstract class ItemDetailViewModel(
         linkedBlocked = null
     }
 
+    /** Marks linked habits, asking for the time taken where one records it (§2.90). */
+    val habitMarker = cards.habitMarker(viewModelScope)
+
     fun toggleLinkedHabitToday(id: Long) {
-        viewModelScope.launch { cards.toggleHabitToday(id) }
+        habitMarker.toggleToday(id)
     }
 
     /** This item's tags; like links, they can be added once the item has been saved. */

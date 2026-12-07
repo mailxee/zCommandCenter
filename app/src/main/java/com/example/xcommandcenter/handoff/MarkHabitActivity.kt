@@ -29,7 +29,7 @@ class MarkHabitActivity : ComponentActivity() {
         setResult(Activity.RESULT_CANCELED)
         val habitId = intent.longExtra(Handoff.EXTRA_HABIT_ID)
         val epochDay = intent.longExtra(Handoff.EXTRA_DATE)
-        viewModel.start(callingPackage, habitId, epochDay)
+        viewModel.start(callingPackage, habitId, epochDay, minutes = intent.longExtra(Handoff.EXTRA_MINUTES))
         setContent {
             AppTheme {
                 val state by viewModel.state.collectAsStateWithLifecycle()

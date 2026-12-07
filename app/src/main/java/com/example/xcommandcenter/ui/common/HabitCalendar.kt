@@ -38,6 +38,8 @@ import com.example.xcommandcenter.R
 import com.example.xcommandcenter.data.entity.HabitEntity
 import com.example.xcommandcenter.domain.HabitCategory
 import com.example.xcommandcenter.domain.HabitStats
+import com.example.xcommandcenter.domain.HabitTime
+import androidx.compose.foundation.combinedClickable
 import com.example.xcommandcenter.domain.ItemType
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -71,7 +73,16 @@ fun dayStatus(date: LocalDate, marked: Boolean, due: Boolean, positive: Boolean,
  * [onToggle], tapping a due day from the start through today switches it between done and missed.
  */
 @Composable
-fun HabitCalendar(habit: HabitEntity, marks: Set<LocalDate>, onToggle: ((LocalDate) -> Unit)? = null, today: LocalDate = LocalDate.now()) {
+fun HabitCalendar(
+    habit: HabitEntity,
+    marks: Set<LocalDate>,
+    onToggle: ((LocalDate) -> Unit)? = null,
+    today: LocalDate = LocalDate.now(),
+    /** The time taken each day, shown under it (§2.90). */
+    minutes: Map<LocalDate, Int> = emptyMap(),
+    /** Long-pressing a day done: for changing its time taken. */
+    onLongPress: ((LocalDate) -> Unit)? = null,
+) {
     val current = YearMonth.from(today)
     val first = listOfNotNull(YearMonth.from(habit.startDate), marks.minOrNull()?.let(YearMonth::from), current).min()
     val count = ChronoUnit.MONTHS.between(first, current).toInt() + 1
@@ -82,7 +93,7 @@ fun HabitCalendar(habit: HabitEntity, marks: Set<LocalDate>, onToggle: ((LocalDa
     val positive = habit.category == HabitCategory.POSITIVE
     val status = { date: LocalDate -> dayStatus(date, date in marks, date in due, positive, habit.startDate, today) }
     HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth()) { page ->
-        MonthGrid(first.plusMonths(page.toLong()), status, today, onToggle)
+        MonthGrid(first.plusMonths(page.toLong()), status, today, onToggle, minutes, onLongPress, tall = habit.recordTime || minutes.isNotEmpty())
     }
 }
 
@@ -90,7 +101,15 @@ private val monthTitle = DateTimeFormatter.ofPattern("MMMM yyyy")
 private val dayName = DateTimeFormatter.ofPattern("EEEE d MMMM")
 
 @Composable
-private fun MonthGrid(month: YearMonth, status: (LocalDate) -> DayStatus, today: LocalDate, onToggle: ((LocalDate) -> Unit)?) {
+private fun MonthGrid(
+    month: YearMonth,
+    status: (LocalDate) -> DayStatus,
+    today: LocalDate,
+    onToggle: ((LocalDate) -> Unit)?,
+    minutes: Map<LocalDate, Int>,
+    onLongPress: ((LocalDate) -> Unit)?,
+    tall: Boolean,
+) {
     val days = (1..month.lengthOfMonth()).map { month.atDay(it) }
     val done = days.count { status(it) == DayStatus.DONE }
     val missed = days.count { status(it) == DayStatus.MISSED }
@@ -123,17 +142,44 @@ private fun MonthGrid(month: YearMonth, status: (LocalDate) -> DayStatus, today:
         val lead = month.atDay(1).dayOfWeek.value - 1
         (List(lead) { null } + days).chunked(7).forEach { week ->
             Row(Modifier.fillMaxWidth()) {
-                week.forEach { date -> DayCell(date, date?.let(status) ?: DayStatus.NONE, today, onToggle) }
-                repeat(7 - week.size) { DayCell(null, DayStatus.NONE, today, null) }
+                week.forEach { date ->
+                    val s = date?.let(status) ?: DayStatus.NONE
+                    DayCell(date, s, today, onToggle, minutes = date?.let(minutes::get), onLongPress = onLongPress?.takeIf { s == DayStatus.DONE }, tall = tall)
+                }
+                repeat(7 - week.size) { DayCell(null, DayStatus.NONE, today, null, tall = tall) }
             }
         }
     }
 }
 
 @Composable
-private fun RowScope.DayCell(date: LocalDate?, status: DayStatus, today: LocalDate, onToggle: ((LocalDate) -> Unit)?) {
-    Box(Modifier.weight(1f).height(28.dp), contentAlignment = Alignment.Center) {
-        if (date == null) return@Box
+private fun RowScope.DayCell(
+    date: LocalDate?,
+    status: DayStatus,
+    today: LocalDate,
+    onToggle: ((LocalDate) -> Unit)?,
+    minutes: Int? = null,
+    onLongPress: ((LocalDate) -> Unit)? = null,
+    tall: Boolean = false,
+) {
+    Column(Modifier.weight(1f).height(if (tall) 40.dp else 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.height(28.dp), contentAlignment = Alignment.Center) { DayCircle(date, status, today, onToggle, onLongPress, minutes) }
+        if (date != null && minutes != null && status == DayStatus.DONE) {
+            Text(
+                HabitTime.short(minutes),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = androidx.compose.ui.unit.TextUnit(9f, androidx.compose.ui.unit.TextUnitType.Sp)),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun DayCircle(date: LocalDate?, status: DayStatus, today: LocalDate, onToggle: ((LocalDate) -> Unit)?, onLongPress: ((LocalDate) -> Unit)?, minutes: Int?) {
+    run {
+        if (date == null) return
         val colors = MaterialTheme.colorScheme
         val fill = tabAccent(ItemType.HABIT)
         val isToday = date == today
@@ -153,9 +199,15 @@ private fun RowScope.DayCell(date: LocalDate?, status: DayStatus, today: LocalDa
                 else -> "not marked yet"
             }
             // Clickable before the cleared semantics, which would otherwise hide its action too.
+            val time = minutes?.let { ", ${HabitTime.format(it)}" }.orEmpty()
             circle = circle
-                .clickable(role = Role.Button, onClickLabel = if (status == DayStatus.DONE) "Mark missed" else "Mark done") { onToggle(date) }
-                .clearAndSetSemantics { contentDescription = "${date.format(dayName)}, $state" }
+                .combinedClickable(
+                    role = Role.Button,
+                    onClickLabel = if (status == DayStatus.DONE) "Mark missed" else "Mark done",
+                    onLongClickLabel = onLongPress?.let { "Time taken" },
+                    onLongClick = onLongPress?.let { { it(date) } },
+                ) { onToggle(date) }
+                .clearAndSetSemantics { contentDescription = "${date.format(dayName)}, $state$time" }
         }
         Box(circle, contentAlignment = Alignment.Center) {
             Text(

@@ -132,7 +132,7 @@ object BackupFormat {
         val tabSheets = mapOf(
             ItemType.TASK to Sheet(
                 ItemType.TASK.tabLabel,
-                listOf(listOf("ID", "Title", "Description", "Due date", "Priority", "Completed", "Repeat", "Weekdays", "Day of month", "Every N days", "Next created", "Created", "Order", "Every N months", "Every N weeks", "Completed at")) +
+                listOf(listOf("ID", "Title", "Description", "Due date", "Priority", "Completed", "Repeat", "Weekdays", "Day of month", "Every N days", "Next created", "Created", "Order", "Every N months", "Every N weeks", "Completed at", "Changed at")) +
                     data.tasks.map {
                         listOf(
                             it.id.toString(), it.title, it.description, it.dueDate?.toString().orEmpty(),
@@ -143,13 +143,13 @@ object BackupFormat {
                             bool(it.nextCreated), time(it.createdAt), it.sortOrder.toString(),
                             if (it.recurrenceType == RecurrenceType.EVERY_N_MONTHS) it.intervalDays.toString() else "",
                             if (it.recurrenceType == RecurrenceType.EVERY_N_WEEKS) it.intervalDays.toString() else "",
-                            moment(it.completedAt),
+                            moment(it.completedAt), moment(it.updatedAt),
                         )
                     },
             ),
             ItemType.HABIT to Sheet(
                 ItemType.HABIT.tabLabel,
-                listOf(listOf("ID", "Name", "Category", "Repeat", "Weekdays", "Day of month", "Every N days", "Start date", "Notes", "Created", "Order", "Priority", "Every N months", "Every N weeks")) +
+                listOf(listOf("ID", "Name", "Category", "Repeat", "Weekdays", "Day of month", "Every N days", "Start date", "Notes", "Created", "Order", "Priority", "Every N months", "Every N weeks", "Record time", "Target minutes")) +
                     data.habits.map {
                         listOf(
                             it.id.toString(), it.name, it.category.label, it.recurrenceType.label,
@@ -160,6 +160,7 @@ object BackupFormat {
                             it.priority.label,
                             if (it.recurrenceType == RecurrenceType.EVERY_N_MONTHS) it.intervalDays.toString() else "",
                             if (it.recurrenceType == RecurrenceType.EVERY_N_WEEKS) it.intervalDays.toString() else "",
+                            bool(it.recordTime), it.targetMinutes?.toString().orEmpty(),
                         )
                     },
             ),
@@ -268,9 +269,9 @@ object BackupFormat {
         )
         val history = Sheet(
             HABIT_HISTORY,
-            listOf(listOf("Habit ID", "Habit", "Date", "Marked at")) +
+            listOf(listOf("Habit ID", "Habit", "Date", "Marked at", "Minutes")) +
                 data.habitMarks.sortedWith(compareBy({ it.habitId }, { it.date })).map {
-                    listOf(it.habitId.toString(), title(ItemRef(ItemType.HABIT, it.habitId)), it.date.toString(), moment(it.markedAt))
+                    listOf(it.habitId.toString(), title(ItemRef(ItemType.HABIT, it.habitId)), it.date.toString(), moment(it.markedAt), it.minutes?.toString().orEmpty())
                 },
         )
         val links = Sheet(
@@ -379,6 +380,7 @@ object BackupFormat {
                 completedAt = if (r.bool("Completed")) r.dateTime("Completed at") else null,
                 recurrenceType = type, weekdays = r.weekdays("Weekdays"), dayOfMonth = r.int("Day of month", 1, 1..31),
                 intervalDays = r.interval(type), nextCreated = r.bool("Next created"), sortOrder = r.order(),
+                updatedAt = r.dateTime("Changed at"),
             ).also { if (type != null && it.dueDate == null) r.fail("A repeating task needs a due date") }
         }.withIds("Tasks") { t, id -> t.copy(id = id) }
 
@@ -392,6 +394,7 @@ object BackupFormat {
                 intervalDays = r.interval(type),
                 startDate = r.date("Start date") ?: LocalDate.now(zone), notes = r.text("Notes"), createdAt = r.dateTime("Created") ?: now,
                 sortOrder = r.order(), priority = r.priority(),
+                recordTime = r.bool("Record time"), targetMinutes = r.long("Target minutes")?.toInt()?.takeIf { it > 0 },
             ).also { if (it.recurrenceType.usesWeekdays() && it.weekdays == 0) r.fail("A weekly habit needs at least one weekday") }
         }.withIds("Habits") { h, id -> h.copy(id = id) }
 
@@ -532,7 +535,7 @@ object BackupFormat {
         val marks = sheet(HABIT_HISTORY, false)?.rows("Date").orEmpty().mapNotNull { r ->
             val habitId = r.long("Habit ID") ?: r.fail("Habit ID is required")
             val date = r.date("Date") ?: r.fail("Date is required")
-            if (habitId in habitIds) HabitMarkEntity(habitId, date, r.dateTime("Marked at")) else null.also { skipped++ }
+            if (habitId in habitIds) HabitMarkEntity(habitId, date, r.dateTime("Marked at"), r.long("Minutes")?.toInt()?.takeIf { it > 0 }) else null.also { skipped++ }
         }.distinctBy { it.habitId to it.date }
 
         val existing: Set<ItemRef> = buildSet {

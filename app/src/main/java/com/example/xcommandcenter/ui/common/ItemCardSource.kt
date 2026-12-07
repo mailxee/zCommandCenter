@@ -181,4 +181,7 @@ class ItemCardSource(
     suspend fun reopenPlan(id: Long) = plans.reopen(id)
 
     suspend fun toggleHabitToday(id: Long) = habits.toggleMark(id, LocalDate.now())
+
+    /** A [HabitMarker] for a page, asking for the time taken where a habit records it. */
+    fun habitMarker(scope: kotlinx.coroutines.CoroutineScope) = HabitMarker(habits, scope)
 }

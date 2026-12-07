@@ -26,6 +26,9 @@ object Handoff {
     /** MARK_HABIT: Long epoch day, required. */
     const val EXTRA_DATE = "date"
 
+    /** MARK_HABIT: Long or Int, optional: the time taken in minutes, kept for a positive habit (§2.90). */
+    const val EXTRA_MINUTES = "minutes"
+
     /** A whole-number extra, whether sent as a Long or an Int (an easy slip for an epoch day). */
     fun Intent.longExtra(name: String): Long? {
         @Suppress("DEPRECATION")

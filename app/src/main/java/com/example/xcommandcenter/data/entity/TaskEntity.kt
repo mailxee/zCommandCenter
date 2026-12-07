@@ -38,6 +38,11 @@ data class TaskEntity(
      * [com.example.xcommandcenter.domain.CompletionTime]. Null for tasks completed before version 15.
      */
     val completedAt: Long? = null,
+    /**
+     * When the task was last changed (edited, ticked, its checklist or date), epoch millis; null
+     * for tasks not changed since version 19, whose last change is [createdAt] or [completedAt].
+     */
+    val updatedAt: Long? = null,
 ) {
     val recurrence: Recurrence?
         get() = recurrenceType?.let { Recurrence.of(it, weekdays, dayOfMonth, intervalDays) }

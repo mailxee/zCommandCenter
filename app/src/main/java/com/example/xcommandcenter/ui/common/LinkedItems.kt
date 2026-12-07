@@ -61,6 +61,7 @@ fun ItemIndexEntry.describe(): String? = when (type) {
  */
 @Composable
 fun LinkedItemsSection(viewModel: ItemDetailViewModel, onOpen: (ItemRef) -> Unit) {
+    HabitTimeDialog(viewModel.habitMarker)
     val cards by viewModel.linkedCards.collectAsStateWithLifecycle()
     val readings by viewModel.linkLabels.collectAsStateWithLifecycle()
     val labels by viewModel.labels.collectAsStateWithLifecycle()

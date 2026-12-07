@@ -63,6 +63,16 @@ interface HabitDao : ItemCleanup {
         if (markCount(habitId, date) == 0) insertMark(HabitMarkEntity(habitId, date, markedAt = System.currentTimeMillis()))
     }
 
+    @Query("UPDATE habit_marks SET minutes = :minutes WHERE habitId = :habitId AND date = :date")
+    suspend fun updateMinutes(habitId: Long, date: LocalDate, minutes: Int?)
+
+    /** Marks [date] if it isn't already, with the time taken (null for none). */
+    @Transaction
+    suspend fun setMark(habitId: Long, date: LocalDate, minutes: Int?) {
+        setMark(habitId, date)
+        updateMinutes(habitId, date, minutes)
+    }
+
     @Transaction
     suspend fun toggleMark(habitId: Long, date: LocalDate) {
         if (markCount(habitId, date) > 0) {

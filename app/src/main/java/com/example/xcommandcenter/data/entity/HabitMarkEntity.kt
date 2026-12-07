@@ -24,4 +24,6 @@ data class HabitMarkEntity(
     val date: LocalDate,
     /** When the mark was made (epoch millis); null for marks made before version 15. */
     val markedAt: Long? = null,
+    /** The time taken, in minutes, when it was recorded (§2.90). */
+    val minutes: Int? = null,
 )

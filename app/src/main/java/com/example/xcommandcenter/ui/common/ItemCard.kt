@@ -114,17 +114,20 @@ data class HabitSummary(
     val scheduledToday: Boolean,
     val markedToday: Boolean,
     val marks: Set<LocalDate>,
+    /** The time taken today, when recorded (§2.90). */
+    val minutesToday: Int? = null,
 ) {
     val positive: Boolean get() = habit.category == HabitCategory.POSITIVE
 }
 
-fun habitSummary(habit: HabitEntity, marks: Set<LocalDate>, today: LocalDate): HabitSummary = HabitSummary(
+fun habitSummary(habit: HabitEntity, marks: Set<LocalDate>, today: LocalDate, minutes: Map<LocalDate, Int> = emptyMap()): HabitSummary = HabitSummary(
     habit = habit,
     streak = HabitStats.streak(habit.category, habit.recurrence, habit.startDate, marks, today),
     totalMarks = marks.size,
     scheduledToday = HabitStats.isDue(habit.category, habit.recurrence, habit.startDate, marks, today),
     markedToday = today in marks,
     marks = marks,
+    minutesToday = minutes[today]?.takeIf { today in marks },
 )
 
 fun taskCardText(task: TaskEntity, checklist: ChecklistCount?) = CardText(
@@ -152,7 +155,7 @@ fun habitCardText(summary: HabitSummary) = CardText(
         "${summary.habit.category.label} · ${summary.habit.recurrence.describe()}",
         if (summary.positive) "Streak ${summary.streak} · done ${times(summary.totalMarks)}"
         else "Clean streak ${summary.streak} · missed ${times(summary.totalMarks)}",
-    ),
+    ) + listOfNotNull(summary.minutesToday?.let { "Today: ${com.example.xcommandcenter.domain.HabitTime.format(it)}" }),
 )
 
 /** [hidden] says what a collapsed plan hides in the Plans outline. */

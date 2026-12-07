@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.xcommandcenter.XCommandCenterApp
 import com.example.xcommandcenter.data.entity.HabitEntity
 import com.example.xcommandcenter.domain.HabitCategory
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -38,6 +39,18 @@ class MarkHabitViewModelTest {
             Thread.sleep(10)
         }
         error("Timed out")
+    }
+
+    @Test
+    fun aTimeSentIsKeptWithTheMark() {
+        val id = habit()
+        val model = newModel()
+        model.start(context.packageName, id, today.toEpochDay(), minutes = 25)
+        awaitUntil { model.state.value != MarkState.Checking }
+        assertTrue((model.state.value as MarkState.Ask).text.endsWith("taking 25 min?"))
+        model.confirm()
+        awaitUntil { model.state.value == MarkState.Marked }
+        assertEquals(mapOf(today to 25), runBlocking { container.habitRepository.observeMinutes(id).first() })
     }
 
     @Test

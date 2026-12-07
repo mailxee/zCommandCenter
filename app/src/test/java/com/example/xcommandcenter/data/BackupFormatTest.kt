@@ -59,14 +59,14 @@ class BackupFormatTest {
         tasks = listOf(
             TaskEntity(1, "Water plants", "Balcony", LocalDate.of(2026, 10, 31), Priority.LOW, false, created,
                 RecurrenceType.WEEKLY, Recurrence.maskFromDays(setOf(DayOfWeek.SATURDAY)), 1, 2, false, sortOrder = 3),
-            TaskEntity(2, "File taxes", priority = Priority.CRITICAL, completed = true, createdAt = created, completedAt = created + 90_061_000),
+            TaskEntity(2, "File taxes", priority = Priority.CRITICAL, completed = true, createdAt = created, completedAt = created + 90_061_000, updatedAt = created + 90_062_000),
             TaskEntity(3, "Service the car", dueDate = LocalDate.of(2026, 11, 15), createdAt = created,
                 recurrenceType = RecurrenceType.EVERY_N_MONTHS, dayOfMonth = 15, intervalDays = 6),
             TaskEntity(4, "Clean filters", dueDate = LocalDate.of(2026, 11, 2), createdAt = created,
                 recurrenceType = RecurrenceType.EVERY_N_WEEKS, weekdays = Recurrence.maskFromDays(setOf(DayOfWeek.MONDAY)), intervalDays = 3),
         ),
-        habits = listOf(HabitEntity(1, "Read", HabitCategory.NEGATIVE, RecurrenceType.EVERY_N_DAYS, 0, 1, 3, LocalDate.of(2026, 9, 1), "", created, priority = Priority.LOW)),
-        habitMarks = listOf(HabitMarkEntity(1, LocalDate.of(2026, 10, 1)), HabitMarkEntity(1, LocalDate.of(2026, 10, 2), markedAt = created + 5_000)),
+        habits = listOf(HabitEntity(1, "Read", HabitCategory.NEGATIVE, RecurrenceType.EVERY_N_DAYS, 0, 1, 3, LocalDate.of(2026, 9, 1), "", created, priority = Priority.LOW, recordTime = true, targetMinutes = 30)),
+        habitMarks = listOf(HabitMarkEntity(1, LocalDate.of(2026, 10, 1)), HabitMarkEntity(1, LocalDate.of(2026, 10, 2), markedAt = created + 5_000, minutes = 25)),
         plans = listOf(
             PlanEntity(2, "Child", parentId = 1, completed = true, createdAt = created, priority = Priority.HIGH),
             PlanEntity(1, "Parent", completed = true, createdAt = created),

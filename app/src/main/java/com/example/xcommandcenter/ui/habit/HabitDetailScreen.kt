@@ -1,6 +1,13 @@
 package com.example.xcommandcenter.ui.habit
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Switch
+import androidx.compose.ui.text.input.KeyboardType
+import com.example.xcommandcenter.domain.HabitTime
+import com.example.xcommandcenter.ui.common.HabitTimeDialog
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
@@ -42,7 +49,9 @@ fun HabitDetailScreen(
 ) {
     val id by viewModel.itemId.collectAsStateWithLifecycle()
     val marks by viewModel.marks.collectAsStateWithLifecycle()
+    val minutes by viewModel.minutes.collectAsStateWithLifecycle()
     val habit = viewModel.habit
+    HabitTimeDialog(viewModel.habitMarker)
 
     DetailScaffold(
         title = if (id == 0L) "New habit" else "Habit",
@@ -70,12 +79,18 @@ fun HabitDetailScreen(
                 else "Clean streak: $streak · Missed ${times(marks.size)}",
                 style = MaterialTheme.typography.bodyLarge,
             )
+            if (positive && (saved.recordTime || minutes.isNotEmpty())) TimeStats(minutes, saved.targetMinutes, today)
             Text(
-                "Tap a due day to switch it between done (green) and missed (red). Swipe for other months.",
+                "Tap a due day to switch it between done (green) and missed (red). Swipe for other months." +
+                    if (positive && saved.recordTime) " Press and hold a day done to change its time." else "",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            HabitCalendar(saved, marks, onToggle = viewModel::toggleMark, today = today)
+            HabitCalendar(
+                saved, marks, onToggle = viewModel::toggleMark, today = today,
+                minutes = if (positive) minutes else emptyMap(),
+                onLongPress = if (positive) viewModel::editMinutes else null,
+            )
         }
 
         SectionTitle("Category")
@@ -90,6 +105,35 @@ fun HabitDetailScreen(
                         HabitCategory.POSITIVE -> "Positive: mark each time you do it"
                         HabitCategory.NEGATIVE -> "Negative: mark only when you miss it"
                     },
+                )
+            }
+        }
+
+        if (habit.category == HabitCategory.POSITIVE) {
+            SectionTitle("Time taken")
+            Row(
+                Modifier.fillMaxWidth().clickable { viewModel.update { it.copy(recordTime = !it.recordTime) } },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Record time taken")
+                    Text(
+                        "Asks how long it took each time you mark it done. Skip leaves it out.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = habit.recordTime, onCheckedChange = null)
+            }
+            if (habit.recordTime) {
+                OutlinedTextField(
+                    value = viewModel.targetText,
+                    onValueChange = { v -> viewModel.targetText = v.filter(Char::isDigit).take(4) },
+                    label = { Text("Target per session (minutes, optional)") },
+                    supportingText = { Text("A guide only: the habit counts as done whatever the time.") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
@@ -127,6 +171,26 @@ fun HabitDetailScreen(
         PriorityField(habit.priority) { p -> viewModel.update { it.copy(priority = p) } }
         TagsSection(viewModel)
         LinkedItemsSection(viewModel, onOpen)
+    }
+}
+
+/** This week's and month's time, the average per session, and how often the target was reached. */
+@Composable
+private fun TimeStats(minutes: Map<LocalDate, Int>, target: Int?, today: LocalDate) {
+    val s = HabitTime.stats(minutes, target, today)
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            "Time: this week ${HabitTime.format(s.week)} · this month ${HabitTime.format(s.month)}",
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        Text(
+            listOfNotNull(
+                s.average?.let { "Average ${HabitTime.format(it)} over ${times(s.sessions)}" } ?: "No times recorded yet",
+                target?.let { t -> "target ${HabitTime.format(t)}" + (s.onTarget?.let { n -> if (s.sessions > 0) ", reached $n of ${s.sessions}" else "" } ?: "") },
+            ).joinToString(" · "),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

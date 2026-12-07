@@ -25,6 +25,15 @@ class HabitRepository(
     fun observeMarks(habitId: Long): Flow<Set<LocalDate>> =
         dao.observeMarks(habitId).map { marks -> marks.map { it.date }.toSet() }
 
+    /** The time taken on each day it was recorded, per habit id (§2.90). */
+    fun observeAllMinutes(): Flow<Map<Long, Map<LocalDate, Int>>> =
+        dao.observeAllMarks().map { marks ->
+            marks.filter { it.minutes != null }.groupBy { it.habitId }.mapValues { (_, m) -> m.associate { it.date to it.minutes!! } }
+        }
+
+    fun observeMinutes(habitId: Long): Flow<Map<LocalDate, Int>> =
+        dao.observeMarks(habitId).map { marks -> marks.mapNotNull { m -> m.minutes?.let { m.date to it } }.toMap() }
+
     suspend fun get(id: Long): HabitEntity? = dao.get(id)
 
     /** The days [habitId] is marked, read once. */
@@ -49,10 +58,13 @@ class HabitRepository(
     }
 
     /** Marks [date] (done for a positive habit, missed for a negative one), leaving it marked if it already was. */
-    suspend fun mark(habitId: Long, date: LocalDate) {
-        dao.setMark(habitId, date)
+    suspend fun mark(habitId: Long, date: LocalDate, minutes: Int? = null) {
+        if (minutes == null) dao.setMark(habitId, date) else dao.setMark(habitId, date, minutes)
         reminders.sync(ItemRef(ItemType.HABIT, habitId))
     }
+
+    /** Records or clears the time taken on a day already marked; an unmarked day is left alone. */
+    suspend fun setMinutes(habitId: Long, date: LocalDate, minutes: Int?) = dao.updateMinutes(habitId, date, minutes)
 
     suspend fun delete(id: Long) {
         bin.keeping(ItemRef(ItemType.HABIT, id)) { dao.delete(id) }

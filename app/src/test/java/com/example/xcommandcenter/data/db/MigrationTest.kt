@@ -60,6 +60,24 @@ class MigrationTest {
     }
 
     @Test
+    fun habitsDontRecordTimeAndTasksHaveNoChangeTimeAfterUpgradingTo19() {
+        createDatabase(DB, 18).use { db ->
+            db.execSQL("INSERT INTO tasks (id, title, description, priority, completed, createdAt) VALUES (1, 'Call', '', 'HIGH', 0, 0)")
+            db.execSQL(
+                "INSERT INTO habits (id, name, category, recurrenceType, weekdays, dayOfMonth, intervalDays, startDate, notes, createdAt) " +
+                    "VALUES (1, 'Walk', 'POSITIVE', 'DAILY', 0, 1, 2, 0, '', 0)",
+            )
+            db.execSQL("INSERT INTO habit_marks (habitId, date) VALUES (1, 20000)")
+        }
+        upgrade(DB).let { db ->
+            assertEquals("0", db.text("SELECT recordTime FROM habits WHERE id = 1"))
+            assertEquals(null, db.text("SELECT targetMinutes FROM habits WHERE id = 1"))
+            assertEquals(null, db.text("SELECT minutes FROM habit_marks WHERE habitId = 1"))
+            assertEquals(null, db.text("SELECT updatedAt FROM tasks WHERE id = 1"))
+        }
+    }
+
+    @Test
     fun existingTasksAndMarksHaveNoTimesAfterUpgradingTo15() {
         createDatabase(DB, 14).use { db ->
             db.execSQL("INSERT INTO tasks (id, title, description, priority, completed, createdAt) VALUES (1, 'Done before', '', 'HIGH', 1, 0)")
@@ -167,7 +185,7 @@ class MigrationTest {
     private fun SupportSQLiteDatabase.text(sql: String): String? = query(sql).use { c -> if (c.moveToFirst()) c.getString(0) else null }
 
     private companion object {
-        const val LATEST = 18
+        const val LATEST = 19
         const val DB = "migration-test"
     }
 }

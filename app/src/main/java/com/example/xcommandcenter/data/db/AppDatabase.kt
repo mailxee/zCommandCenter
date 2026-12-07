@@ -106,6 +106,7 @@ import com.example.xcommandcenter.data.entity.TaskEntity
     // 16: no goals: any left become visions in Ideas (a manual migration, see GoalsToVisions).
     // 17: the recycle bin.
     // 18: the Revise tab's sets and spaced repetition.
+    // 19: time taken on habits, with a target; when a task was last changed, for archiving.
     version = AppDatabase.VERSION,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -124,6 +125,7 @@ import com.example.xcommandcenter.data.entity.TaskEntity
         AutoMigration(from = 14, to = 15),
         AutoMigration(from = 16, to = 17),
         AutoMigration(from = 17, to = 18),
+        AutoMigration(from = 18, to = 19),
     ],
 )
 @TypeConverters(Converters::class)
@@ -171,7 +173,7 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         /** The schema version; also reported to apps that read the shared data (see `ShareProvider`). */
-        const val VERSION = 18
+        const val VERSION = 19
 
         /** The upgrades Room can't write itself; the rest are the auto-migrations above. */
         val MIGRATIONS = arrayOf(GoalsToVisions.MIGRATION_15_16)

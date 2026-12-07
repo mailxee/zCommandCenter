@@ -31,6 +31,10 @@ data class HabitEntity(
     @ColumnInfo(defaultValue = "0") val sortOrder: Int = 0,
     /** How important the item is; Medium unless set. Tabs can sort and filter by it. */
     @ColumnInfo(defaultValue = "MEDIUM") val priority: Priority = Priority.MEDIUM,
+    /** Asks for the time taken each time the habit is done (§2.90). */
+    @ColumnInfo(defaultValue = "0") val recordTime: Boolean = false,
+    /** A time to aim for per session, in minutes; a guide only, the habit is done without it. */
+    val targetMinutes: Int? = null,
 ) {
     val recurrence: Recurrence
         get() = Recurrence.of(recurrenceType, weekdays, dayOfMonth, intervalDays)

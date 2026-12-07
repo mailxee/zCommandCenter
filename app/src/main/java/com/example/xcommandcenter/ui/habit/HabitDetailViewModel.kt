@@ -46,6 +46,14 @@ class HabitDetailViewModel(
     var dayOfMonthText by mutableStateOf("1")
     var intervalText by mutableStateOf("2")
 
+    /** The target per session, in minutes, edited as text; blank for none. */
+    var targetText by mutableStateOf("")
+
+    /** The time taken each day it was recorded (§2.90). */
+    val minutes: StateFlow<Map<LocalDate, Int>> = itemId
+        .flatMapLatest { id -> if (id == 0L) flowOf(emptyMap()) else repository.observeMinutes(id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
     val marks: StateFlow<Set<LocalDate>> = itemId
         .flatMapLatest { id -> if (id == 0L) flowOf(emptySet()) else repository.observeMarks(id) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
@@ -86,13 +94,14 @@ class HabitDetailViewModel(
         markClean()
     }
 
-    override fun formState(): Any = Triple(habit, dayOfMonthText, intervalText)
+    override fun formState(): Any = listOf(habit, dayOfMonthText, intervalText, targetText)
 
     private fun load(loaded: HabitEntity) {
         habit = loaded
         saved = loaded
         dayOfMonthText = loaded.dayOfMonth.toString()
         intervalText = loaded.intervalDays.toString()
+        targetText = loaded.targetMinutes?.toString().orEmpty()
     }
 
     fun update(transform: (HabitEntity) -> HabitEntity) {
@@ -100,8 +109,14 @@ class HabitDetailViewModel(
     }
 
     fun toggleMark(date: LocalDate) {
-        val id = itemId.value
-        if (id != 0L) viewModelScope.launch { repository.toggleMark(id, date) }
+        val s = saved ?: return
+        if (itemId.value != 0L) habitMarker.toggle(s, date, date in marks.value)
+    }
+
+    /** Changes the time taken on a day done. */
+    fun editMinutes(date: LocalDate) {
+        val s = saved ?: return
+        habitMarker.edit(s, date, minutes.value[date])
     }
 
     fun save(close: Boolean) {
@@ -121,6 +136,7 @@ class HabitDetailViewModel(
             name = habit.name.trim(),
             dayOfMonth = dayOfMonth ?: habit.dayOfMonth,
             intervalDays = interval ?: habit.intervalDays,
+            targetMinutes = targetText.toIntOrNull()?.takeIf { it > 0 },
         )
         viewModelScope.launch {
             val id = repository.save(toSave)

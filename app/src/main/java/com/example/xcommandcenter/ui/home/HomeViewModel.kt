@@ -257,8 +257,8 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
 
 
     val habits: StateFlow<List<HabitSummary>> =
-        combine(habitsRepo.observeAll(), habitsRepo.observeAllMarks(), today) { habits, marks, today ->
-            habits.map { habit -> habitSummary(habit, marks[habit.id].orEmpty(), today) }
+        combine(habitsRepo.observeAll(), habitsRepo.observeAllMarks(), habitsRepo.observeAllMinutes(), today) { habits, marks, minutes, today ->
+            habits.map { habit -> habitSummary(habit, marks[habit.id].orEmpty(), today, minutes[habit.id].orEmpty()) }
         }.sortedAndFiltered(ItemType.HABIT, { it.habit.id }, { it.habit.priority }) { listOf(it.habit.name, it.habit.notes) }
 
     val showCompletedPlans = MutableStateFlow(false)
@@ -704,8 +704,11 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         blockedCompletion.value = null
     }
 
+    /** Marks habits, asking for the time taken on those that record it (§2.90). */
+    val habitMarker = com.example.xcommandcenter.ui.common.HabitMarker(habitsRepo, viewModelScope)
+
     fun toggleHabitToday(habitId: Long) {
-        viewModelScope.launch { habitsRepo.toggleMark(habitId, LocalDate.now()) }
+        habitMarker.toggleToday(habitId)
     }
 
     /** A habit's day switched from its card, said in a snackbar with Undo (taps on a scrolling list can stray). */
@@ -716,8 +719,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
 
     /** Switches [date] of [habit] between marked and not; [wasMarked] is how it was, for the message. */
     fun toggleHabitDay(habit: HabitEntity, date: LocalDate, wasMarked: Boolean) {
-        viewModelScope.launch {
-            habitsRepo.toggleMark(habit.id, date)
+        habitMarker.toggle(habit, date, wasMarked) {
             val positive = habit.category == HabitCategory.POSITIVE
             // A negative habit's mark is a miss; unmarked, a due day counts as done.
             val done = if (positive) !wasMarked else wasMarked

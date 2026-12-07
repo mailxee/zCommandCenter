@@ -51,7 +51,10 @@ class MarkHabitViewModel(private val gate: HandoffGate, private val habits: Habi
     private var habitId = 0L
     private var date: LocalDate? = null
 
-    fun start(callingPackage: String?, habitId: Long?, epochDay: Long?, today: LocalDate = LocalDate.now()) {
+    /** The time taken the asking app sent, kept with the mark of a positive habit. */
+    private var minutes: Int? = null
+
+    fun start(callingPackage: String?, habitId: Long?, epochDay: Long?, today: LocalDate = LocalDate.now(), minutes: Long? = null) {
         if (started) return
         started = true
         viewModelScope.launch {
@@ -65,11 +68,15 @@ class MarkHabitViewModel(private val gate: HandoffGate, private val habits: Habi
             val habit = entity?.let { HabitHandoff.Habit(it.name, it.category, it.recurrence, it.startDate) }
             val marks = if (entity != null) habits.markDates(entity.id) else emptySet()
             this@MarkHabitViewModel.habitId = habitId ?: 0L
+            this@MarkHabitViewModel.minutes = minutes?.takeIf { it in 1..24 * 60 && entity?.category == com.example.xcommandcenter.domain.HabitCategory.POSITIVE }?.toInt()
             date = day
             _state.value = when (val decision = HabitHandoff.markDecision(habitId != null && day != null, habit, day, marks, today)) {
                 is HabitHandoff.MarkDecision.Refused -> MarkState.Message(decision.message, marked = false)
                 is HabitHandoff.MarkDecision.AlreadyMarked -> MarkState.Message(decision.message, marked = true)
-                is HabitHandoff.MarkDecision.Ask -> MarkState.Ask(decision.message, decision.confirm)
+                is HabitHandoff.MarkDecision.Ask -> MarkState.Ask(
+                    this@MarkHabitViewModel.minutes?.let { decision.message.removeSuffix("?") + ", taking ${com.example.xcommandcenter.domain.HabitTime.format(it)}?" } ?: decision.message,
+                    decision.confirm,
+                )
             }
         }
     }
@@ -79,7 +86,7 @@ class MarkHabitViewModel(private val gate: HandoffGate, private val habits: Habi
         val day = date ?: return
         if (_state.value !is MarkState.Ask) return
         viewModelScope.launch {
-            habits.mark(habitId, day)
+            habits.mark(habitId, day, minutes)
             _state.value = MarkState.Marked
         }
     }
