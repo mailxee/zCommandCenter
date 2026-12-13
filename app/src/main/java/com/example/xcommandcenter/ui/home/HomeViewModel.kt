@@ -247,19 +247,12 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
             combine(tagFilter, search, network, ::Triple),
             combine(priorityFilters.map { it[ItemType.TASK].orEmpty() }, today, planTaskIds, ::Triple),
         ) { tasks, sort, (repeat, status), (tags, search, network), (priorities, today, inPlans) ->
-            val byDue = compareBy<TaskEntity, LocalDate?>(nullsLast()) { it.dueDate }
-            val byPriority = compareByDescending<TaskEntity> { it.priority.ordinal }
-            val order = when (sort) {
-                TaskSort.DUE_DATE -> byDue.then(byPriority)
-                TaskSort.PRIORITY -> byPriority.then(byDue)
-                TaskSort.CUSTOM -> compareBy { it.sortOrder }
-            }
             tasks.filter {
                 network.has(ItemRef(ItemType.TASK, it.id)) && status.matches(it.completed, it.dueDate, today, it.id in inPlans) && repeat.matches(it) &&
                     (priorities.isEmpty() || it.priority in priorities) && tags.matches(ItemRef(ItemType.TASK, it.id)) &&
                     search.matches(ItemRef(ItemType.TASK, it.id), it.title, it.description)
             }
-                .sortedWith(compareBy<TaskEntity> { it.completed }.then(order).thenBy { it.title.lowercase() })
+                .sortedWith(compareBy<TaskEntity> { it.completed }.then(sort.comparator()))
         }.stateIn(emptyList())
 
 

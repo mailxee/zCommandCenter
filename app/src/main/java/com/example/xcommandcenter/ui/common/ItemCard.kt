@@ -140,6 +140,7 @@ fun taskCardText(task: TaskEntity, checklist: ChecklistCount?) = CardText(
         task.dueDate?.let { if (TaskStatusFilter.isPastDue(task.completed, it, LocalDate.now())) "Past due · ${it.short()}" else "Due ${it.short()}" },
         task.recurrence?.let { "Repeats: ${it.describe()}" },
         checklist?.let { "Checklist ${it.done}/${it.total}" },
+        "Added ${java.time.Instant.ofEpochMilli(task.createdAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate().short()}",
     ),
 )
 

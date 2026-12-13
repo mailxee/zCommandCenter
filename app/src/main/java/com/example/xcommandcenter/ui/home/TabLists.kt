@@ -121,18 +121,7 @@ fun TasksTab(viewModel: HomeViewModel, onOpen: (ItemRef) -> Unit, controls: Bool
         filtered = viewModel.filtering(tagFilter) || repeat != RepeatFilter.ALL || priorityView.filtered || status.active,
         controls = controls, state = drag.listState,
     ) {
-        if (controls) item {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                TaskSort.entries.forEachIndexed { index, option ->
-                    SegmentedButton(
-                        selected = sort == option,
-                        onClick = { viewModel.setTaskSort(option) },
-                        shape = SegmentedButtonDefaults.itemShape(index, TaskSort.entries.size),
-                        label = { Text(option.label, maxLines = 1) },
-                    )
-                }
-            }
-        }
+        if (controls) item { TaskSortMenu(sort, viewModel::setTaskSort) }
         if (controls) item {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 RepeatFilter.entries.forEachIndexed { index, option ->
@@ -904,3 +893,23 @@ private fun foldActions(viewModel: HomeViewModel, type: ItemType, id: Long) = li
 private fun revisionAction(viewModel: HomeViewModel, revising: Map<ItemRef, Long>, ref: ItemRef, title: String) =
     if (ref in revising) CardAction("Remove from revision") { viewModel.revisionToggle.remove(ref) }
     else CardAction("Add to revision") { viewModel.revisionToggle.add(ref, title) }
+
+/** The Tasks tab's sort, as a menu: there are too many sorts for a row of buttons (§2.94). */
+@Composable
+private fun TaskSortMenu(sort: TaskSort, onSort: (TaskSort) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        androidx.compose.material3.OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
+            Text("Sort: ${sort.label}", maxLines = 1)
+        }
+        androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            TaskSort.entries.forEach { option ->
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(option.label) },
+                    leadingIcon = if (option == sort) ({ Icon(androidx.compose.ui.res.painterResource(com.example.xcommandcenter.R.drawable.ic_check), contentDescription = "Chosen") }) else null,
+                    onClick = { open = false; onSort(option) },
+                )
+            }
+        }
+    }
+}

@@ -5,11 +5,39 @@ import com.example.xcommandcenter.data.entity.TaskEntity
 import com.example.xcommandcenter.domain.ChipState
 import com.example.xcommandcenter.domain.ItemRef
 import com.example.xcommandcenter.domain.ItemType
+import com.example.xcommandcenter.domain.TaskArchive
 
 // The sorts and filters the home tabs share; the state they hold lives in HomeViewModel.
 
-/** [CUSTOM] is the user's own order, set by reordering; the only sort in which tasks can be moved. */
-enum class TaskSort(val label: String) { DUE_DATE("Due date"), PRIORITY("Priority"), CUSTOM("Custom") }
+/**
+ * How the Tasks tab is sorted. Every sort but [CUSTOM] is automatic: ties go newest added first
+ * (§2.94). [CUSTOM] is the user's own order, set by reordering; the only sort in which tasks can be moved.
+ */
+enum class TaskSort(val label: String) {
+    DUE_DATE("Due date"),
+    PRIORITY("Priority"),
+    ADDED("Date added (newest first)"),
+    CHANGED("Last changed (newest first)"),
+    TITLE("Title (A–Z)"),
+    CUSTOM("Custom"),
+    ;
+
+    /** The order within open and within completed tasks. */
+    fun comparator(): Comparator<TaskEntity> {
+        val byDue = compareBy<TaskEntity, java.time.LocalDate?>(nullsLast()) { it.dueDate }
+        val byPriority = compareByDescending<TaskEntity> { it.priority.ordinal }
+        val newest = compareByDescending<TaskEntity> { it.createdAt }
+        val byTitle = compareBy<TaskEntity> { it.title.lowercase() }
+        return when (this) {
+            DUE_DATE -> byDue.then(byPriority).then(newest)
+            PRIORITY -> byPriority.then(byDue).then(newest)
+            ADDED -> newest.then(byTitle)
+            CHANGED -> compareByDescending<TaskEntity> { TaskArchive.lastChanged(it) }.then(newest)
+            TITLE -> byTitle.then(newest)
+            CUSTOM -> compareBy<TaskEntity> { it.sortOrder }.then(byTitle)
+        }
+    }
+}
 
 /**
  * How the Habits, Plans, Notes, Books and Quotes tabs are sorted: [CUSTOM] is the user's own
