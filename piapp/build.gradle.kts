@@ -15,8 +15,8 @@ android {
         applicationId = "com.xeeshan.manage_everything.pi"
         minSdk = 26
         targetSdk = 37
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
     }
 
     signingConfigs {
@@ -45,10 +45,7 @@ android {
         }
         release {
             signingConfigs.getByName("release").takeIf { it.storeFile != null }?.let { signingConfig = it }
-            optimization {
-                enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
-            }
+            // Not shrunk: a sideloaded helper, where a few MB don't matter and every library works as built.
         }
     }
     compileOptions {
