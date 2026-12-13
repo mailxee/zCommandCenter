@@ -54,8 +54,11 @@ class CompleteBackup(
 ) {
     private val work get() = File(context.cacheDir, "complete-backup")
 
-    /** Writes a complete backup to [out]. Returns how many rows went in. */
-    suspend fun write(out: OutputStream): Int = withContext(Dispatchers.IO) {
+    /**
+     * Writes a complete backup to [out], with [extra] entries after its own (the web app's
+     * snapshot, §2.95; restoring ignores them). Returns how many rows went in.
+     */
+    suspend fun write(out: OutputStream, extra: Map<String, ByteArray> = emptyMap()): Int = withContext(Dispatchers.IO) {
         val dir = fresh()
         try {
             val file = File(dir, DB_ENTRY)
@@ -90,6 +93,11 @@ class CompleteBackup(
                 zip.putNextEntry(ZipEntry(SETTINGS))
                 zip.write(settings.toString(2).toByteArray())
                 zip.closeEntry()
+                extra.forEach { (name, bytes) ->
+                    zip.putNextEntry(ZipEntry(name))
+                    zip.write(bytes)
+                    zip.closeEntry()
+                }
             }
             rows
         } finally {

@@ -7,6 +7,7 @@ import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
 import android.os.Binder
+import android.os.ParcelFileDescriptor
 import android.os.Process
 import androidx.core.content.pm.PackageInfoCompat
 import com.example.xcommandcenter.XCommandCenterApp
@@ -63,7 +64,25 @@ class ShareProvider : ContentProvider() {
         }
     }
 
-    override fun getType(uri: Uri): String? = SharePath.of(uri)?.let { path ->
+    /**
+     * `/copy`: a complete backup with the web app's snapshot (§2.95), streamed as it is written,
+     * for the Manage Everything Pi app. Unlike the tables, it holds everything.
+     */
+    override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+        val context = requireNotNull(context)
+        require(uri.pathSegments.singleOrNull() == COPY && mode == "r") { "Only /$COPY opens, to read" }
+        checkCaller(context)
+        val container = (context.applicationContext as XCommandCenterApp).container
+        val (read, write) = ParcelFileDescriptor.createReliablePipe()
+        Thread {
+            ParcelFileDescriptor.AutoCloseOutputStream(write).use { out ->
+                runCatching { runBlocking { container.webCopy.write(out) } }.onFailure { write.closeWithError(it.message ?: "Couldn't make the copy") }
+            }
+        }.start()
+        return read
+    }
+
+    override fun getType(uri: Uri): String? = if (uri.pathSegments.singleOrNull() == COPY) "application/zip" else SharePath.of(uri)?.let { path ->
         val kind = if (path == SharePath.META) "item" else "dir"
         "vnd.android.cursor.$kind/vnd.${uri.authority}.${path.path}"
     }
@@ -84,5 +103,8 @@ class ShareProvider : ContentProvider() {
         const val CONTRACT_VERSION = 2
 
         private const val READ_ONLY = "The shared data is read-only."
+
+        /** The path of the whole copy for the Raspberry Pi. */
+        const val COPY = "copy"
     }
 }

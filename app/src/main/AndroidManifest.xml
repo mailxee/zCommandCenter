@@ -5,6 +5,13 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- Which allowed apps listen for data changes (the Manage Everything Pi app, §2.95). -->
+    <queries>
+        <intent>
+            <action android:name="com.example.xcommandcenter.action.DATA_CHANGED" />
+        </intent>
+    </queries>
+
     <application
         android:name=".XCommandCenterApp"
         android:allowBackup="true"

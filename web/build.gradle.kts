@@ -29,7 +29,7 @@ val shareAppCode = tasks.register<Sync>("shareAppCode") {
             "domain/MapFilter.kt", "domain/MapPositions.kt", "domain/MapStyle.kt", "domain/MapViews.kt", "domain/PlanTree.kt",
             "domain/Priority.kt", "domain/ThinkAnalysis.kt", "domain/ThinkRoute.kt", "domain/TabOrder.kt",
             "data/entity/ItemIndexEntry.kt", "data/entity/LinkEntity.kt", "data/entity/LinkLabelEntity.kt",
-            "data/repository/LinkGraph.kt",
+            "data/repository/LinkGraph.kt", "data/web/WebSnapshot.kt",
             "ui/links/MapState.kt", "ui/links/MapCanvas.kt", "ui/links/MapPrint.kt",
             "ui/common/Accents.kt", "ui/common/IdeaKinds.kt", "ui/common/ItemStyleUi.kt", "ui/links/LineControls.kt",
         )
@@ -84,6 +84,7 @@ kotlin {
                 implementation(compose.foundation)
                 implementation(compose.material3)
                 implementation(compose.ui)
+                implementation(libs.kotlinx.serialization.json)
             }
         }
     }

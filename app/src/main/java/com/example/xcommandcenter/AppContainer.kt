@@ -99,8 +99,10 @@ class AppContainer(context: Context) {
         context, database.backupDao(), reminderRepository, tabOrderRepository, itemStyleRepository, scheduleChoiceRepository, modeRepository,
     )
     val completeBackup = CompleteBackup(context, database, reminderRepository)
+    val webCopy = com.example.xcommandcenter.data.web.WebCopy(context, database.linkDao(), linkRepository, completeBackup)
     val autoBackupRepository = AutoBackupRepository(context, backupRepository, completeBackup)
     val shareAccessRepository = ShareAccessRepository(context)
+    val changeNotice = com.example.xcommandcenter.share.ChangeNotice(context, database, shareAccessRepository, applicationScope)
     val handoffGate = HandoffGate(context.packageManager, context.packageName, shareAccessRepository)
     /** Read by `ShareProvider` for apps the user allowed. */
     val shareDao = database.shareDao()
