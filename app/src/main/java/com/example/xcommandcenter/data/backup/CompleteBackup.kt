@@ -56,7 +56,7 @@ class CompleteBackup(
 
     /**
      * Writes a complete backup to [out], with [extra] entries after its own (the web app's
-     * snapshot, §2.95; restoring ignores them). Returns how many rows went in.
+     * snapshot, §2.94; restoring ignores them). Returns how many rows went in.
      */
     suspend fun write(out: OutputStream, extra: Map<String, ByteArray> = emptyMap()): Int = withContext(Dispatchers.IO) {
         val dir = fresh()

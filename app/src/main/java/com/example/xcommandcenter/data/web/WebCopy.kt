@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.first
 import java.io.OutputStream
 
 /**
- * The copy the Manage Everything Pi app sends to the Raspberry Pi (§2.95): a complete backup with
+ * The copy the Manage Everything Pi app sends to the Raspberry Pi (§2.94): a complete backup with
  * the web app's snapshot ([WebSnapshot]) inside, read through [com.example.xcommandcenter.share.ShareProvider].
  */
 class WebCopy(

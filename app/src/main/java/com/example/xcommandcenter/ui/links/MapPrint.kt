@@ -82,7 +82,7 @@ enum class PdfFit { ONE_PAGE, PAGES }
 /**
  * The map on paper (§2.81): laid out again at print size from what the screen shows, split into
  * pages, and each page drawn (title, date, its part of the map). Pure Compose, so the phone draws
- * these pages into a PDF ([MapPdf]) and the web app (§2.95) into pictures it prints.
+ * these pages into a PDF ([MapPdf]) and the web app (§2.94) into pictures it prints.
  */
 internal object MapPrint {
     const val MARGIN = 28f

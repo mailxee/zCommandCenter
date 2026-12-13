@@ -1,5 +1,5 @@
 // Manage Everything Pi: a companion app, not on Google Play, that sends the main app's data to a
-// Raspberry Pi and sets the Pi up (§2.95). It has internet access, so the Play app needs none.
+// Raspberry Pi and sets the Pi up (§2.94). It has internet access, so the Play app needs none.
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)

@@ -20,7 +20,7 @@ import com.example.xcommandcenter.domain.MapViews
 import com.example.xcommandcenter.domain.TabModes
 
 // What the map draws, and building it from the link graph. Pure: no Android, so the web app
-// compiles this file as it is (§2.95).
+// compiles this file as it is (§2.94).
 
 /** How a line on the map is drawn. */
 enum class EdgeStyle { ROUTE, OFF_ROUTE, SUGGEST_REMOVE, SHARED, CONTRADICTS, UNDER }

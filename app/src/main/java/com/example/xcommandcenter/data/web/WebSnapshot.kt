@@ -40,7 +40,7 @@ import kotlinx.serialization.json.long
 import kotlinx.serialization.json.put
 
 /**
- * What the web app shows, as the phone sends it to the Pi (§2.95): the rows the map is built
+ * What the web app shows, as the phone sends it to the Pi (§2.94): the rows the map is built
  * from, each item's explanation and list, and the map's settings as stored. The web app builds
  * the map from these with the phone's own code ([graph], [prefs]), so it looks the same.
  * Pure: both the phone and the web app compile this file.

@@ -65,7 +65,7 @@ class ShareProvider : ContentProvider() {
     }
 
     /**
-     * `/copy`: a complete backup with the web app's snapshot (§2.95), streamed as it is written,
+     * `/copy`: a complete backup with the web app's snapshot (§2.94), streamed as it is written,
      * for the Manage Everything Pi app. Unlike the tables, it holds everything.
      */
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {

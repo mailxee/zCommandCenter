@@ -19,7 +19,7 @@ class XCommandCenterApp : Application() {
         container.applicationScope.launch { container.autoBackupRepository.schedule() }
         // What has been in the recycle bin longer than the days set goes for good.
         container.applicationScope.launch { container.recycleBin.purge() }
-        // Tells an allowed Manage Everything Pi app when the data changes (§2.95).
+        // Tells an allowed Manage Everything Pi app when the data changes (§2.94).
         container.changeNotice.start()
     }
 }

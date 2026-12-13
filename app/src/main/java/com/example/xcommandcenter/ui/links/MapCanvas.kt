@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -87,6 +88,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sign
 
@@ -127,6 +129,9 @@ internal const val CLOSE_FROM = 1.35f
 /** The smallest zoom the map opens at: below it the text is too small to read. */
 private const val READABLE = 0.75f
 private const val MIN_SCALE = 0.2f
+
+/** How much one notch of a mouse wheel zooms. */
+private const val WHEEL_STEP = 1.15f
 private const val MAX_SCALE = 3f
 
 internal val NodeMinWidth = 64.dp
@@ -720,6 +725,21 @@ internal fun MapCanvas(
                     // Zoom around the fingers.
                     zoomBy(zoom, centroid)
                     offset += pan
+                }
+            }
+            .pointerInput(Unit) {
+                // A mouse wheel zooms round the pointer (the web app on a big screen, §2.94; a mouse on a tablet).
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        if (event.type != PointerEventType.Scroll) continue
+                        val change = event.changes.firstOrNull() ?: continue
+                        val dy = change.scrollDelta.y
+                        if (dy != 0f) {
+                            zoomBy(WHEEL_STEP.pow(-dy.coerceIn(-3f, 3f)), change.position)
+                            change.consume()
+                        }
+                    }
                 }
             }
             .pointerInput(shapes) {

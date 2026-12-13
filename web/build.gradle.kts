@@ -18,7 +18,7 @@ plugins.withType<org.jetbrains.kotlin.gradle.targets.wasm.binaryen.BinaryenPlugi
     extensions.getByType<org.jetbrains.kotlin.gradle.targets.wasm.binaryen.BinaryenEnvSpec>().download.set(false)
 }
 
-// The app's own map code, compiled for the browser as it is (§2.95).
+// The app's own map code, compiled for the browser as it is (§2.94).
 val appSrc = rootProject.file("app/src/main/java/com/example/xcommandcenter")
 val shared = layout.buildDirectory.dir("shared-src")
 val shareAppCode = tasks.register<Sync>("shareAppCode") {
@@ -31,7 +31,7 @@ val shareAppCode = tasks.register<Sync>("shareAppCode") {
             "data/entity/ItemIndexEntry.kt", "data/entity/LinkEntity.kt", "data/entity/LinkLabelEntity.kt",
             "data/repository/LinkGraph.kt", "data/web/WebSnapshot.kt",
             "ui/links/MapState.kt", "ui/links/MapCanvas.kt", "ui/links/MapPrint.kt",
-            "ui/common/Accents.kt", "ui/common/IdeaKinds.kt", "ui/common/ItemStyleUi.kt", "ui/links/LineControls.kt",
+            "ui/common/Accents.kt", "ui/common/IdeaKinds.kt", "ui/common/ItemStyleUi.kt", "ui/links/LineControls.kt", "ui/links/MapStylePicker.kt",
         )
     }
     into(shared.map { it.dir("com/example/xcommandcenter") })
@@ -90,7 +90,7 @@ kotlin {
     }
 }
 
-// The web app's files as the Pi serves them: the optimised app, Skia's runtime and the page (§2.95).
+// The web app's files as the Pi serves them: the optimised app, Skia's runtime and the page (§2.94).
 // Kotlin's own browser bundle needs test tools from GitHub, which this build doesn't fetch.
 val webDist = tasks.register<Sync>("webDist") {
     dependsOn("compileProductionExecutableKotlinWasmJsOptimize", "wasmJsProcessResources", "processSkikoRuntimeForKWasm")

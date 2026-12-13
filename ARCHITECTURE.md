@@ -1803,7 +1803,64 @@ The Tasks tab's filter bar has a built-in "Unlinked" chip beside "Past due" and 
 and it combines with the other chips and tags. It is a chip rather than a real tag, so it never
 needs keeping up to date: linking a task to a plan takes it out at once. Links to any plan count,
 completed or not, whatever the link mode (`HomeViewModel.planTaskIds`).
-: marking a habit done from the Habits tab
+
+### 2.94 A read-only copy on the Pi, and the web viewer
+
+The idea maps can be looked at, and printed, from a browser on a big screen. The phone stays the
+only place data is changed; the Raspberry Pi at home (on Tailscale, beside zWeather and zCamera)
+keeps a read-only copy and serves a web app that shows it.
+
+**Two apps.** The Play app gets no internet permission. A second app, **Manage Everything Pi**
+("ME Pi", `piapp/`, applicationId `com.xeeshan.manage_everything.pi`), does all the Pi work:
+
+- **Reading the data.** ME Pi asks the Play app's `ShareProvider` for `content://<authority>/copy`:
+  a complete backup zip (§ complete backup) with one more entry, `web.json`, the map's inputs
+  (`data/web/WebCopy.kt`). The usual Data sharing rule applies: the user allows ME Pi (package
+  and certificate) in Settings › Data sharing. `/copy` gives that app everything.
+- **When to send.** `share/ChangeNotice.kt` in the Play app watches the database (Room's
+  invalidation tracker) and the settings; 5 s after the last change it sends an explicit broadcast
+  `com.example.xcommandcenter.action.DATA_CHANGED` to allowed apps that have a receiver for it.
+  ME Pi's `ChangeReceiver` queues `SendWorker` 90 s later (one send for a burst of changes; a
+  change during a send queues another). The worker reads the copy and POSTs it to
+  `http://xp3big:8020/api/upload` with the upload code; unreachable (away from Tailscale) it tries
+  again a few times. "Send now" sends at once.
+- **Setting up the Pi.** As in zWeather and zCamera: ME Pi's step-by-step guide shares the Pi files
+  from the phone over Wi-Fi (`CodeServer`, port 8767). The Pi runs
+  `curl -fsSL http://<phone>:8767/get | sudo sh`; `/get` is `pi/bootstrap.sh` with the phone's
+  address and the upload code filled in, which fetches `manage-everything-pi.tgz` (the Pi service,
+  its installer and the built web app, bundled into ME Pi's assets at build time) and runs
+  `pi/install-pi.sh`.
+
+**The Pi service** (`pi/manage_everything_pi.py`, Python standard library only, systemd unit
+`manage-everything`, user `manage-everything`, port 8020, 150 MB memory cap). It takes uploads
+with the right code (checked against `/etc/manage-everything.json`), checks the zip is a Manage
+Everything copy, keeps the last 20 in `/var/lib/manage-everything/copies`, and serves
+`/api/status`, `/api/web.json` (gzipped), `/api/backup/latest` and the web app's files.
+
+**One map code for both.** The map's code is shared, not rewritten: the `:web` module
+(Compose Multiplatform, Kotlin/Wasm) compiles the same source files as the phone, copied in by
+its `shareAppCode` task: the domain rules, `LinkGraph.assemble`, `buildMapState`, `MapCanvas` and
+`MapPrint`. Small stand-ins in `web/src/wasmJsMain/kotlin/stubs/` give the Android-only names
+the shared files use (Room annotations, `R.drawable` ids and `painterResource` from the icons'
+paths, made by the `makeIcons` task). `data/web/WebSnapshot.kt` is the copy's map data and
+settings as JSON, decoded on both sides with the same parse functions, so the browser builds the
+very map the phone does (`WebSnapshotTest`).
+
+**The web app** (`web/src/wasmJsMain/kotlin/web/`). It reads `api/web.json`, then looks for a newer
+copy every minute. Map of… (Everything or any linked item), Think/Do, Layout, Detailed, Dark,
+Full screen; mouse-wheel zoom round the pointer (in `MapCanvas`, so a mouse on a tablet works too);
+tapping a box shows its explanation, list and links, and "Its map". Folds and layouts chosen in
+the browser stay in that browser (`Store`, local storage), starting from the phone's. Print draws
+each page with `MapPrint.drawPage` into a 200 dpi picture and opens the browser's print dialog,
+with the page size set by `@page` (where "Save as PDF" also works).
+
+**Building.** `./gradlew :web:webDist` (local Node, Yarn and wasm-opt; Gradle's own downloads and
+webpack are not used), then `:piapp:assembleDebug` or `assembleRelease` bundles it. A sample copy
+for trying the web app: `ME_WEB_SAMPLE=<dir> ./gradlew :app:testDebugUnitTest --tests '*WebSampleTest*'`.
+
+---
+
+## 3. Walkthrough: marking a habit done from the Habits tab
 
 The user taps the **"Done today"** check button on *Read 20 pages*.
 
@@ -1936,7 +1993,11 @@ ten `mipmap-*dpi/ic_launcher*.webp` images (replaced by the logo, §2.14).
 ### share/
 | File | Purpose |
 |---|---|
-| `share/ShareProvider.kt` | Read-only exported provider for apps the user allowed; checks the caller, answers `/meta` (§2.72). |
+| `share/ShareProvider.kt` | Read-only exported provider for apps the user allowed; checks the caller, answers `/meta` (§2.72) and streams `/copy` (§2.94). |
+| `share/ChangeNotice.kt` | Tells allowed apps with a receiver (ME Pi) that the data changed, 5 s after the last change (§2.94). |
+| `data/web/WebSnapshot.kt`, `data/web/WebCopy.kt` | The map's data and settings as JSON, shared with the web app; the copy: a complete backup plus it (§2.94). |
+| `data/repository/LinkGraph.kt`, `ui/links/MapState.kt`, `ui/links/MapPrint.kt` | The graph, the map's state and its printed pages, as shared code the web app compiles too (§2.94). |
+| `web/`, `piapp/`, `pi/` | The web viewer, the ME Pi companion app, and the Pi service and installer (§2.94). |
 | `share/CallerIdentity.kt` | Another app's package, label and certificate fingerprint (§2.72, §2.74). |
 | `share/HandoffGate.kt` | Whether the app starting a hand-off screen may ask: allowed, not allowed (now a request) or unknown (§2.74). |
 | `share/SharePath.kt` | The provider's paths and the table each one reads. |

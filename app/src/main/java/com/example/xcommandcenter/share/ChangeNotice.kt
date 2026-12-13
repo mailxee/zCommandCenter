@@ -20,7 +20,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Tells apps the user has allowed (Settings, Data sharing) that the data changed, so the Manage
- * Everything Pi app can send a fresh copy to the Raspberry Pi (§2.95). Only apps that listen for
+ * Everything Pi app can send a fresh copy to the Raspberry Pi (§2.94). Only apps that listen for
  * [ACTION] hear it, by an explicit broadcast to their package: this app itself sends nothing anywhere.
  */
 class ChangeNotice(

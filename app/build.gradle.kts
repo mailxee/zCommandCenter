@@ -122,7 +122,7 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.reorderable)
     implementation(libs.androidx.work.runtime.ktx)
-    // JSON for the web app's snapshot (§2.95), shared with the web app.
+    // JSON for the web app's snapshot (§2.94), shared with the web app.
     implementation(libs.kotlinx.serialization.json)
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)

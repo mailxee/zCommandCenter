@@ -8,7 +8,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 
-/** Reads Manage Everything's copy (§2.95) and sends it to the Pi. */
+/** Reads Manage Everything's copy (§2.94) and sends it to the Pi. */
 object Copy {
     /** The Manage Everything apps whose copy can be read: the one from Google Play first, then a test build. */
     val authorities = listOf("com.xeeshan.manage_everything.share", "com.xeeshan.manage_everything.debug.share")

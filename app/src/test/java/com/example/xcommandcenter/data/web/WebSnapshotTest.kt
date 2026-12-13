@@ -25,7 +25,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.util.zip.ZipInputStream
 
-/** The web app builds the same map from the snapshot as the phone from its database and settings (§2.95). */
+/** The web app builds the same map from the snapshot as the phone from its database and settings (§2.94). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class WebSnapshotTest {

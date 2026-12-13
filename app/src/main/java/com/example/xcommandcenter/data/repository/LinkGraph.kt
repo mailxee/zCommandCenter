@@ -18,7 +18,7 @@ import com.example.xcommandcenter.domain.PlanTree
 import com.example.xcommandcenter.domain.ThinkAnalysis
 import com.example.xcommandcenter.domain.ThinkRoute
 
-// Pure: no Android, so the web app compiles this file as it is (§2.95).
+// Pure: no Android, so the web app compiles this file as it is (§2.94).
 
 /**
  * Everything the map and Tidy links draw from: every item's label, the links (a chapter's shown as
@@ -97,7 +97,7 @@ data class LinkGraph(
     companion object {
         /**
          * Builds the graph from what the database holds; the phone does this as its data changes,
-         * and the web app (§2.95) from the copy the phone sends.
+         * and the web app (§2.94) from the copy the phone sends.
          */
         fun assemble(
             index: List<ItemIndexEntry>, stored: List<LinkEntity>, ideas: List<ThinkAnalysis.Idea>, chapterBooks: List<ChapterBook>,
