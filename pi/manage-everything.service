@@ -1,0 +1,17 @@
+[Unit]
+Description=Manage Everything (copies from the phone, and the web app)
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+User=manage-everything
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 /opt/manage-everything/manage_everything_pi.py run
+Restart=always
+RestartSec=10
+# A Pi 3 shares its 1 GB with zWeather and zCamera: keep this one small.
+MemoryMax=150M
+Nice=5
+
+[Install]
+WantedBy=multi-user.target

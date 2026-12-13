@@ -1,0 +1,321 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    package="com.xeeshan.manage_everything.pi.debug" >
+4
+5    <uses-sdk
+5-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:5:5-7:41
+6        android:minSdkVersion="26"
+6-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:6:9-35
+7        android:targetSdkVersion="37" />
+7-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:7:9-38
+8
+9    <!-- Sends the copy to the Pi, and serves the Pi its installer over Wi-Fi. -->
+10    <uses-permission android:name="android.permission.INTERNET" />
+10-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:10:5-67
+10-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:10:22-64
+11    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+11-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:11:5-79
+11-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:11:22-76
+12
+13    <!-- The Manage Everything apps whose data it reads (Play and test builds). -->
+14    <queries>
+14-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:14:5-17:15
+15        <package android:name="com.xeeshan.manage_everything" />
+15-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:15:9-65
+15-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:15:18-62
+16        <package android:name="com.xeeshan.manage_everything.debug" />
+16-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:16:9-71
+16-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:16:18-68
+17    </queries>
+18
+19    <uses-permission android:name="android.permission.REORDER_TASKS" />
+19-->[androidx.test:core:1.7.0] /root/.gradle/caches/9.6.0/transforms/65d4a61450fef9d665f229b782088a5b/transformed/core-1.7.0/AndroidManifest.xml:24:5-72
+19-->[androidx.test:core:1.7.0] /root/.gradle/caches/9.6.0/transforms/65d4a61450fef9d665f229b782088a5b/transformed/core-1.7.0/AndroidManifest.xml:24:22-69
+20    <uses-permission android:name="android.permission.WAKE_LOCK" />
+20-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:23:5-68
+20-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:23:22-65
+21    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+21-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:25:5-81
+21-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:25:22-78
+22    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+22-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:26:5-77
+22-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:26:22-74
+23
+24    <permission
+24-->[androidx.core:core:1.19.1] /root/.gradle/caches/9.6.0/transforms/ae14380eb756d8ac0698eb2f2a13e643/transformed/core-1.19.1/AndroidManifest.xml:22:5-24:47
+25        android:name="com.xeeshan.manage_everything.pi.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+25-->[androidx.core:core:1.19.1] /root/.gradle/caches/9.6.0/transforms/ae14380eb756d8ac0698eb2f2a13e643/transformed/core-1.19.1/AndroidManifest.xml:23:9-81
+26        android:protectionLevel="signature" />
+26-->[androidx.core:core:1.19.1] /root/.gradle/caches/9.6.0/transforms/ae14380eb756d8ac0698eb2f2a13e643/transformed/core-1.19.1/AndroidManifest.xml:24:9-44
+27
+28    <uses-permission android:name="com.xeeshan.manage_everything.pi.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" />
+28-->[androidx.core:core:1.19.1] /root/.gradle/caches/9.6.0/transforms/ae14380eb756d8ac0698eb2f2a13e643/transformed/core-1.19.1/AndroidManifest.xml:26:5-97
+28-->[androidx.core:core:1.19.1] /root/.gradle/caches/9.6.0/transforms/ae14380eb756d8ac0698eb2f2a13e643/transformed/core-1.19.1/AndroidManifest.xml:26:22-94
+29
+30    <application
+30-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:19:5-45:19
+31        android:name="com.example.xcommandcenter.pi.PiApp"
+31-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:20:9-59
+32        android:allowBackup="false"
+32-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:21:9-36
+33        android:appComponentFactory="androidx.core.app.CoreComponentFactory"
+33-->[androidx.core:core:1.19.1] /root/.gradle/caches/9.6.0/transforms/ae14380eb756d8ac0698eb2f2a13e643/transformed/core-1.19.1/AndroidManifest.xml:28:18-86
+34        android:debuggable="true"
+35        android:icon="@drawable/ic_launcher"
+35-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:22:9-45
+36        android:label="ME Pi"
+36-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:23:9-30
+37        android:networkSecurityConfig="@xml/network_security_config"
+37-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:24:9-69
+38        android:theme="@android:style/Theme.Material.Light.NoActionBar" >
+38-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:25:9-72
+39        <activity
+39-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:26:9-35:20
+40            android:name="com.example.xcommandcenter.pi.MainActivity"
+40-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:27:13-70
+41            android:exported="true"
+41-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:28:13-36
+42            android:windowSoftInputMode="adjustResize" >
+42-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:29:13-55
+43            <intent-filter>
+43-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:30:13-34:29
+44                <action android:name="android.intent.action.MAIN" />
+44-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:31:17-69
+44-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:31:25-66
+45
+46                <category android:name="android.intent.category.LAUNCHER" />
+46-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:33:17-77
+46-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:33:27-74
+47            </intent-filter>
+48        </activity>
+49
+50        <!-- Manage Everything says its data changed; a copy goes to the Pi a minute or two later. -->
+51        <receiver
+51-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:38:9-44:20
+52            android:name="com.example.xcommandcenter.pi.ChangeReceiver"
+52-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:39:13-72
+53            android:exported="true" >
+53-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:40:13-36
+54            <intent-filter>
+54-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:41:13-43:29
+55                <action android:name="com.example.xcommandcenter.action.DATA_CHANGED" />
+55-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:42:17-89
+55-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:42:25-86
+56            </intent-filter>
+57        </receiver>
+58
+59        <activity
+59-->[androidx.test:core:1.7.0] /root/.gradle/caches/9.6.0/transforms/65d4a61450fef9d665f229b782088a5b/transformed/core-1.7.0/AndroidManifest.xml:27:9-34:20
+60            android:name="androidx.test.core.app.InstrumentationActivityInvoker$BootstrapActivity"
+60-->[androidx.test:core:1.7.0] /root/.gradle/caches/9.6.0/transforms/65d4a61450fef9d665f229b782088a5b/transformed/core-1.7.0/AndroidManifest.xml:28:13-99
+61            android:exported="true"
+61-->[androidx.test:core:1.7.0] /root/.gradle/caches/9.6.0/transforms/65d4a61450fef9d665f229b782088a5b/transformed/core-1.7.0/AndroidManifest.xml:29:13-36
+62            android:theme="@style/WhiteBackgroundTheme" >
+62-->[androidx.test:core:1.7.0] /root/.gradle/caches/9.6.0/transforms/65d4a61450fef9d665f229b782088a5b/transformed/core-1.7.0/AndroidManifest.xml:30:13-56
+63            <intent-filter android:priority="-100" >
+63-->[androidx.test:core:1.7.0] /root/.gradle/caches/9.6.0/transforms/65d4a61450fef9d665f229b782088a5b/transformed/core-1.7.0/AndroidManifest.xml:31:13-33:29
+63-->[androidx.test:core:1.7.0] /root/.gradle/caches/9.6.0/transforms/65d4a61450fef9d665f229b782088a5b/transformed/core-1.7.0/AndroidManifest.xml:31:28-51
+64                <category android:name="android.intent.category.LAUNCHER" />
+64-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:33:17-77
+64-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:33:27-74
+65            </intent-filter>
+66        </activity>
+67        <activity
+67-->[androidx.test:core:1.7.0] /root/.gradle/caches/9.6.0/transforms/65d4a61450fef9d665f229b782088a5b/transformed/core-1.7.0/AndroidManifest.xml:35:9-42:20
+68            android:name="androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity"
+68-->[androidx.test:core:1.7.0] /root/.gradle/caches/9.6.0/transforms/65d4a61450fef9d665f229b782088a5b/transformed/core-1.7.0/AndroidManifest.xml:36:13-95
+69            android:exported="true"
+69-->[androidx.test:core:1.7.0] /root/.gradle/caches/9.6.0/transforms/65d4a61450fef9d665f229b782088a5b/transformed/core-1.7.0/AndroidManifest.xml:37:13-36
+70            android:theme="@style/WhiteBackgroundTheme" >
+70-->[androidx.test:core:1.7.0] /root/.gradle/caches/9.6.0/transforms/65d4a61450fef9d665f229b782088a5b/transformed/core-1.7.0/AndroidManifest.xml:38:13-56
+71            <intent-filter android:priority="-100" >
+71-->[androidx.test:core:1.7.0] /root/.gradle/caches/9.6.0/transforms/65d4a61450fef9d665f229b782088a5b/transformed/core-1.7.0/AndroidManifest.xml:31:13-33:29
+71-->[androidx.test:core:1.7.0] /root/.gradle/caches/9.6.0/transforms/65d4a61450fef9d665f229b782088a5b/transformed/core-1.7.0/AndroidManifest.xml:31:28-51
+72                <category android:name="android.intent.category.LAUNCHER" />
+72-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:33:17-77
+72-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:33:27-74
+73            </intent-filter>
+74        </activity>
+75        <activity
+75-->[androidx.test:core:1.7.0] /root/.gradle/caches/9.6.0/transforms/65d4a61450fef9d665f229b782088a5b/transformed/core-1.7.0/AndroidManifest.xml:43:9-50:20
+76            android:name="androidx.test.core.app.InstrumentationActivityInvoker$EmptyFloatingActivity"
+76-->[androidx.test:core:1.7.0] /root/.gradle/caches/9.6.0/transforms/65d4a61450fef9d665f229b782088a5b/transformed/core-1.7.0/AndroidManifest.xml:44:13-103
+77            android:exported="true"
+77-->[androidx.test:core:1.7.0] /root/.gradle/caches/9.6.0/transforms/65d4a61450fef9d665f229b782088a5b/transformed/core-1.7.0/AndroidManifest.xml:45:13-36
+78            android:theme="@style/WhiteBackgroundDialogTheme" >
+78-->[androidx.test:core:1.7.0] /root/.gradle/caches/9.6.0/transforms/65d4a61450fef9d665f229b782088a5b/transformed/core-1.7.0/AndroidManifest.xml:46:13-62
+79            <intent-filter android:priority="-100" >
+79-->[androidx.test:core:1.7.0] /root/.gradle/caches/9.6.0/transforms/65d4a61450fef9d665f229b782088a5b/transformed/core-1.7.0/AndroidManifest.xml:31:13-33:29
+79-->[androidx.test:core:1.7.0] /root/.gradle/caches/9.6.0/transforms/65d4a61450fef9d665f229b782088a5b/transformed/core-1.7.0/AndroidManifest.xml:31:28-51
+80                <category android:name="android.intent.category.LAUNCHER" />
+80-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:33:17-77
+80-->/home/user/zCommandCenter/piapp/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17194569221143987854.xml:33:27-74
+81            </intent-filter>
+82        </activity>
+83
+84        <provider
+84-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:29:9-37:20
+85            android:name="androidx.startup.InitializationProvider"
+85-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:30:13-67
+86            android:authorities="com.xeeshan.manage_everything.pi.debug.androidx-startup"
+86-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:31:13-68
+87            android:exported="false" >
+87-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:32:13-37
+88            <meta-data
+88-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:34:13-36:52
+89                android:name="androidx.work.WorkManagerInitializer"
+89-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:35:17-68
+90                android:value="androidx.startup" />
+90-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:36:17-49
+91            <meta-data
+91-->[androidx.emoji2:emoji2:1.4.0] /root/.gradle/caches/9.6.0/transforms/235f27abdd672b67f4b4516a2fd40175/transformed/emoji2-1.4.0/AndroidManifest.xml:29:13-31:52
+92                android:name="androidx.emoji2.text.EmojiCompatInitializer"
+92-->[androidx.emoji2:emoji2:1.4.0] /root/.gradle/caches/9.6.0/transforms/235f27abdd672b67f4b4516a2fd40175/transformed/emoji2-1.4.0/AndroidManifest.xml:30:17-75
+93                android:value="androidx.startup" />
+93-->[androidx.emoji2:emoji2:1.4.0] /root/.gradle/caches/9.6.0/transforms/235f27abdd672b67f4b4516a2fd40175/transformed/emoji2-1.4.0/AndroidManifest.xml:31:17-49
+94            <meta-data
+94-->[androidx.lifecycle:lifecycle-process:2.11.0] /root/.gradle/caches/9.6.0/transforms/f60bd5c7b8118df0ebf532062f75de20/transformed/lifecycle-process-2.11.0/AndroidManifest.xml:29:13-31:52
+95                android:name="androidx.lifecycle.ProcessLifecycleInitializer"
+95-->[androidx.lifecycle:lifecycle-process:2.11.0] /root/.gradle/caches/9.6.0/transforms/f60bd5c7b8118df0ebf532062f75de20/transformed/lifecycle-process-2.11.0/AndroidManifest.xml:30:17-78
+96                android:value="androidx.startup" />
+96-->[androidx.lifecycle:lifecycle-process:2.11.0] /root/.gradle/caches/9.6.0/transforms/f60bd5c7b8118df0ebf532062f75de20/transformed/lifecycle-process-2.11.0/AndroidManifest.xml:31:17-49
+97            <meta-data
+97-->[androidx.profileinstaller:profileinstaller:1.4.0] /root/.gradle/caches/9.6.0/transforms/497a93a20a78b4a62c284e38d86650aa/transformed/profileinstaller-1.4.0/AndroidManifest.xml:29:13-31:52
+98                android:name="androidx.profileinstaller.ProfileInstallerInitializer"
+98-->[androidx.profileinstaller:profileinstaller:1.4.0] /root/.gradle/caches/9.6.0/transforms/497a93a20a78b4a62c284e38d86650aa/transformed/profileinstaller-1.4.0/AndroidManifest.xml:30:17-85
+99                android:value="androidx.startup" />
+99-->[androidx.profileinstaller:profileinstaller:1.4.0] /root/.gradle/caches/9.6.0/transforms/497a93a20a78b4a62c284e38d86650aa/transformed/profileinstaller-1.4.0/AndroidManifest.xml:31:17-49
+100        </provider>
+101
+102        <service
+102-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:39:9-45:35
+103            android:name="androidx.work.impl.background.systemjob.SystemJobService"
+103-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:40:13-84
+104            android:directBootAware="false"
+104-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:41:13-44
+105            android:enabled="@bool/enable_system_job_service_default"
+105-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:42:13-70
+106            android:exported="true"
+106-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:43:13-36
+107            android:permission="android.permission.BIND_JOB_SERVICE" />
+107-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:44:13-69
+108        <service
+108-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:46:9-52:35
+109            android:name="androidx.work.impl.foreground.SystemForegroundService"
+109-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:47:13-81
+110            android:directBootAware="false"
+110-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:48:13-44
+111            android:enabled="@bool/enable_system_foreground_service_default"
+111-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:49:13-77
+112            android:exported="false" />
+112-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:50:13-37
+113
+114        <receiver
+114-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:54:9-59:35
+115            android:name="androidx.work.impl.utils.ForceStopRunnable$BroadcastReceiver"
+115-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:55:13-88
+116            android:directBootAware="false"
+116-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:56:13-44
+117            android:enabled="true"
+117-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:57:13-35
+118            android:exported="false" />
+118-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:58:13-37
+119        <receiver
+119-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:60:9-69:20
+120            android:name="androidx.work.impl.background.systemalarm.RescheduleReceiver"
+120-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:61:13-88
+121            android:directBootAware="false"
+121-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:62:13-44
+122            android:enabled="false"
+122-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:63:13-36
+123            android:exported="false" >
+123-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:64:13-37
+124            <intent-filter>
+124-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:66:13-68:29
+125                <action android:name="android.intent.action.BOOT_COMPLETED" />
+125-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:67:17-79
+125-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:67:25-76
+126            </intent-filter>
+127        </receiver>
+128        <receiver
+128-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:70:9-80:20
+129            android:name="androidx.work.impl.diagnostics.DiagnosticsReceiver"
+129-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:71:13-78
+130            android:directBootAware="false"
+130-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:72:13-44
+131            android:enabled="true"
+131-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:73:13-35
+132            android:exported="true"
+132-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:74:13-36
+133            android:permission="android.permission.DUMP" >
+133-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:75:13-57
+134            <intent-filter>
+134-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:77:13-79:29
+135                <action android:name="androidx.work.diagnostics.REQUEST_DIAGNOSTICS" />
+135-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:78:17-88
+135-->[androidx.work:work-runtime:2.11.2] /root/.gradle/caches/9.6.0/transforms/992b8d0a8c2d62180b31be85262a767b/transformed/work-runtime-2.11.2/AndroidManifest.xml:78:25-85
+136            </intent-filter>
+137        </receiver>
+138
+139        <uses-library
+139-->[androidx.window:window:1.5.0] /root/.gradle/caches/9.6.0/transforms/32358d91cad1b5b86efd44e6f76f5344/transformed/window-1.5.0/AndroidManifest.xml:23:9-25:40
+140            android:name="androidx.window.extensions"
+140-->[androidx.window:window:1.5.0] /root/.gradle/caches/9.6.0/transforms/32358d91cad1b5b86efd44e6f76f5344/transformed/window-1.5.0/AndroidManifest.xml:24:13-54
+141            android:required="false" />
+141-->[androidx.window:window:1.5.0] /root/.gradle/caches/9.6.0/transforms/32358d91cad1b5b86efd44e6f76f5344/transformed/window-1.5.0/AndroidManifest.xml:25:13-37
+142        <uses-library
+142-->[androidx.window:window:1.5.0] /root/.gradle/caches/9.6.0/transforms/32358d91cad1b5b86efd44e6f76f5344/transformed/window-1.5.0/AndroidManifest.xml:26:9-28:40
+143            android:name="androidx.window.sidecar"
+143-->[androidx.window:window:1.5.0] /root/.gradle/caches/9.6.0/transforms/32358d91cad1b5b86efd44e6f76f5344/transformed/window-1.5.0/AndroidManifest.xml:27:13-51
+144            android:required="false" />
+144-->[androidx.window:window:1.5.0] /root/.gradle/caches/9.6.0/transforms/32358d91cad1b5b86efd44e6f76f5344/transformed/window-1.5.0/AndroidManifest.xml:28:13-37
+145
+146        <receiver
+146-->[androidx.profileinstaller:profileinstaller:1.4.0] /root/.gradle/caches/9.6.0/transforms/497a93a20a78b4a62c284e38d86650aa/transformed/profileinstaller-1.4.0/AndroidManifest.xml:34:9-52:20
+147            android:name="androidx.profileinstaller.ProfileInstallReceiver"
+147-->[androidx.profileinstaller:profileinstaller:1.4.0] /root/.gradle/caches/9.6.0/transforms/497a93a20a78b4a62c284e38d86650aa/transformed/profileinstaller-1.4.0/AndroidManifest.xml:35:13-76
+148            android:directBootAware="false"
+148-->[androidx.profileinstaller:profileinstaller:1.4.0] /root/.gradle/caches/9.6.0/transforms/497a93a20a78b4a62c284e38d86650aa/transformed/profileinstaller-1.4.0/AndroidManifest.xml:36:13-44
+149            android:enabled="true"
+149-->[androidx.profileinstaller:profileinstaller:1.4.0] /root/.gradle/caches/9.6.0/transforms/497a93a20a78b4a62c284e38d86650aa/transformed/profileinstaller-1.4.0/AndroidManifest.xml:37:13-35
+150            android:exported="true"
+150-->[androidx.profileinstaller:profileinstaller:1.4.0] /root/.gradle/caches/9.6.0/transforms/497a93a20a78b4a62c284e38d86650aa/transformed/profileinstaller-1.4.0/AndroidManifest.xml:38:13-36
+151            android:permission="android.permission.DUMP" >
+151-->[androidx.profileinstaller:profileinstaller:1.4.0] /root/.gradle/caches/9.6.0/transforms/497a93a20a78b4a62c284e38d86650aa/transformed/profileinstaller-1.4.0/AndroidManifest.xml:39:13-57
+152            <intent-filter>
+152-->[androidx.profileinstaller:profileinstaller:1.4.0] /root/.gradle/caches/9.6.0/transforms/497a93a20a78b4a62c284e38d86650aa/transformed/profileinstaller-1.4.0/AndroidManifest.xml:40:13-42:29
+153                <action android:name="androidx.profileinstaller.action.INSTALL_PROFILE" />
+153-->[androidx.profileinstaller:profileinstaller:1.4.0] /root/.gradle/caches/9.6.0/transforms/497a93a20a78b4a62c284e38d86650aa/transformed/profileinstaller-1.4.0/AndroidManifest.xml:41:17-91
+153-->[androidx.profileinstaller:profileinstaller:1.4.0] /root/.gradle/caches/9.6.0/transforms/497a93a20a78b4a62c284e38d86650aa/transformed/profileinstaller-1.4.0/AndroidManifest.xml:41:25-88
+154            </intent-filter>
+155            <intent-filter>
+155-->[androidx.profileinstaller:profileinstaller:1.4.0] /root/.gradle/caches/9.6.0/transforms/497a93a20a78b4a62c284e38d86650aa/transformed/profileinstaller-1.4.0/AndroidManifest.xml:43:13-45:29
+156                <action android:name="androidx.profileinstaller.action.SKIP_FILE" />
+156-->[androidx.profileinstaller:profileinstaller:1.4.0] /root/.gradle/caches/9.6.0/transforms/497a93a20a78b4a62c284e38d86650aa/transformed/profileinstaller-1.4.0/AndroidManifest.xml:44:17-85
+156-->[androidx.profileinstaller:profileinstaller:1.4.0] /root/.gradle/caches/9.6.0/transforms/497a93a20a78b4a62c284e38d86650aa/transformed/profileinstaller-1.4.0/AndroidManifest.xml:44:25-82
+157            </intent-filter>
+158            <intent-filter>
+158-->[androidx.profileinstaller:profileinstaller:1.4.0] /root/.gradle/caches/9.6.0/transforms/497a93a20a78b4a62c284e38d86650aa/transformed/profileinstaller-1.4.0/AndroidManifest.xml:46:13-48:29
+159                <action android:name="androidx.profileinstaller.action.SAVE_PROFILE" />
+159-->[androidx.profileinstaller:profileinstaller:1.4.0] /root/.gradle/caches/9.6.0/transforms/497a93a20a78b4a62c284e38d86650aa/transformed/profileinstaller-1.4.0/AndroidManifest.xml:47:17-88
+159-->[androidx.profileinstaller:profileinstaller:1.4.0] /root/.gradle/caches/9.6.0/transforms/497a93a20a78b4a62c284e38d86650aa/transformed/profileinstaller-1.4.0/AndroidManifest.xml:47:25-85
+160            </intent-filter>
+161            <intent-filter>
+161-->[androidx.profileinstaller:profileinstaller:1.4.0] /root/.gradle/caches/9.6.0/transforms/497a93a20a78b4a62c284e38d86650aa/transformed/profileinstaller-1.4.0/AndroidManifest.xml:49:13-51:29
+162                <action android:name="androidx.profileinstaller.action.BENCHMARK_OPERATION" />
+162-->[androidx.profileinstaller:profileinstaller:1.4.0] /root/.gradle/caches/9.6.0/transforms/497a93a20a78b4a62c284e38d86650aa/transformed/profileinstaller-1.4.0/AndroidManifest.xml:50:17-95
+162-->[androidx.profileinstaller:profileinstaller:1.4.0] /root/.gradle/caches/9.6.0/transforms/497a93a20a78b4a62c284e38d86650aa/transformed/profileinstaller-1.4.0/AndroidManifest.xml:50:25-92
+163            </intent-filter>
+164        </receiver>
+165
+166        <service
+166-->[androidx.room:room-runtime-android:2.7.0] /root/.gradle/caches/9.6.0/transforms/bd7c736fd03520427913cd1406193cd2/transformed/room-runtime-release/AndroidManifest.xml:24:9-28:63
+167            android:name="androidx.room.MultiInstanceInvalidationService"
+167-->[androidx.room:room-runtime-android:2.7.0] /root/.gradle/caches/9.6.0/transforms/bd7c736fd03520427913cd1406193cd2/transformed/room-runtime-release/AndroidManifest.xml:25:13-74
+168            android:directBootAware="true"
+168-->[androidx.room:room-runtime-android:2.7.0] /root/.gradle/caches/9.6.0/transforms/bd7c736fd03520427913cd1406193cd2/transformed/room-runtime-release/AndroidManifest.xml:26:13-43
+169            android:exported="false" />
+169-->[androidx.room:room-runtime-android:2.7.0] /root/.gradle/caches/9.6.0/transforms/bd7c736fd03520427913cd1406193cd2/transformed/room-runtime-release/AndroidManifest.xml:27:13-37
+170    </application>
+171
+172</manifest>

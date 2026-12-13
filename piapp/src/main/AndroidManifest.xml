@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Sends the copy to the Pi, and serves the Pi its installer over Wi-Fi. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- The Manage Everything apps whose data it reads (Play and test builds). -->
+    <queries>
+        <package android:name="com.xeeshan.manage_everything" />
+        <package android:name="com.xeeshan.manage_everything.debug" />
+    </queries>
+
+    <application
+        android:name=".PiApp"
+        android:allowBackup="false"
+        android:icon="@drawable/ic_launcher"
+        android:label="ME Pi"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Manage Everything says its data changed; a copy goes to the Pi a minute or two later. -->
+        <receiver
+            android:name=".ChangeReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.example.xcommandcenter.action.DATA_CHANGED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>
