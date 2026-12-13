@@ -31,7 +31,7 @@ class CodeServer(private val context: Context, private val code: String, val por
         job = scope.launch(Dispatchers.IO) {
             while (isActive) {
                 val client = try { s.accept() } catch (_: Exception) { break }
-                launch { runCatching { handle(client, onRequest) } }
+                launch { runCatching { handle(client, onRequest) }.onFailure { onRequest("✖ Couldn't send to the Pi: ${it.message ?: it.javaClass.simpleName}") } }
             }
         }
     }
@@ -58,10 +58,12 @@ class CodeServer(private val context: Context, private val code: String, val por
                 head("200 OK", "text/x-shellscript", script.size.toLong()); out.write(script)
                 onRequest("Pi asked for the install script")
             }
-            "/manage-everything-pi.tgz" -> {
-                val size = context.assets.openFd("manage-everything-pi.tgz").use { it.length }
-                head("200 OK", "application/gzip", size)
-                context.assets.open("manage-everything-pi.tgz").use { it.copyTo(out) }
+            "/$BUNDLE" -> {
+                // Via a file: a compressed asset can't tell its length, and the Pi's curl needs it.
+                val file = java.io.File(context.cacheDir, BUNDLE)
+                context.assets.open(BUNDLE).use { i -> file.outputStream().use { o -> i.copyTo(o) } }
+                head("200 OK", "application/gzip", file.length())
+                file.inputStream().use { it.copyTo(out) }
                 onRequest("✔ Pi downloaded Manage Everything. It's installing; watch the Pi's terminal.")
             }
             else -> { val b = "Not found\n".toByteArray(); head("404 Not Found", "text/plain", b.size.toLong()); out.write(b) }
@@ -70,6 +72,8 @@ class CodeServer(private val context: Context, private val code: String, val por
     }
 
     companion object {
+        private const val BUNDLE = "manage-everything-pi.tgz"
+
         /** The install script with this phone's address and the upload code filled in (only safe characters). */
         fun bootstrap(template: String, source: String, code: String): String =
             template.replace("__SOURCE__", source.filter { it.isLetterOrDigit() || it in ".:/" })

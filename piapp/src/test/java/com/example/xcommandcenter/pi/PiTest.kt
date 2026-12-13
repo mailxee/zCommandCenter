@@ -26,3 +26,26 @@ class PiTest {
         assertEquals("\"http://xrmrf/\" \"abrebootcd\"", s)
     }
 }
+
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
+@org.robolectric.annotation.Config(sdk = [35])
+class CodeServerTest {
+    @Test
+    fun servesTheScriptAndTheBundle() = kotlinx.coroutines.runBlocking {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val server = CodeServer(context, "abcd-efgh-jkmn", port = 18767)
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO)
+        server.start(scope) {}
+        try {
+            val script = java.net.URL("http://127.0.0.1:18767/get").readText()
+            assertTrue(script, script.contains("SRC=\"http://127.0.0.1:18767\""))
+            assertTrue(script, script.contains("ME_CODE=\"abcd-efgh-jkmn\""))
+            val c = java.net.URL("http://127.0.0.1:18767/manage-everything-pi.tgz").openConnection() as java.net.HttpURLConnection
+            val n = c.inputStream.use { it.readBytes().size }
+            assertEquals(c.contentLength, n)
+            assertTrue(n > 1_000_000)
+        } finally {
+            server.stop()
+        }
+    }
+}
