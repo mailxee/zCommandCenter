@@ -14,9 +14,10 @@ android {
     defaultConfig {
         applicationId = "com.xeeshan.manage_everything.pi"
         minSdk = 26
-        targetSdk = 37
-        versionCode = 5
-        versionName = "1.4"
+        // Android 15, as zCamera: newer targets need a "local network" permission before the Pi can connect to the phone.
+        targetSdk = 35
+        versionCode = 6
+        versionName = "1.5"
     }
 
     signingConfigs {
