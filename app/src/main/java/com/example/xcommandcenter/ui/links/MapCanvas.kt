@@ -90,6 +90,16 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sign
 
+/** Amber for links off the suggested route; red for a link Tidy links suggests removing. */
+internal val OffRouteColor = Color(0xFFE6A100)
+internal val RemoveColor = Color(0xFFD32F2F)
+
+/** A contradiction: purple and dotted, so it isn't taken for a suggested removal. */
+internal val ContradictColor = Color(0xFF8E24AA)
+
+/** Items of the other mode, which end this mode's networks: green, marked ⇄. */
+internal val OtherModeColor = Color(0xFF2E7D32)
+
 /**
  * How much each box shows, by zoom (§2.69): one-line titles when zoomed out, full titles at
  * normal size, and the explanation's first lines too when zoomed in.

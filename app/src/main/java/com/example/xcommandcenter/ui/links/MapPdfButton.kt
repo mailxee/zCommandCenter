@@ -100,7 +100,7 @@ internal fun MapPdfButton(view: MapPrintView?, title: String, snackbar: Snackbar
             pages = withContext(Dispatchers.Default) { runCatching { MapPdf.plan(context, shown, paper, PdfFit.PAGES, turn).pages }.getOrNull() }
         }
         // With a number of pages chosen: the grid it makes and how large the text prints.
-        var chosen by remember(shown, paper, turn, sheets) { mutableStateOf<MapPdf.Plan?>(null) }
+        var chosen by remember(shown, paper, turn, sheets) { mutableStateOf<MapPrint.Plan?>(null) }
         LaunchedEffect(shown, paper, turn, sheets) {
             chosen = sheets?.let { n -> withContext(Dispatchers.Default) { runCatching { MapPdf.plan(context, shown, paper, PdfFit.PAGES, turn, n) }.getOrNull() } }
         }
@@ -163,7 +163,7 @@ private fun FitChoice(label: String, detail: String, selected: Boolean, onSelect
  * then the map is sized to fill that many, and [plan] says the grid and how large the text prints.
  */
 @Composable
-private fun PageCount(sheets: Int?, auto: Int?, plan: MapPdf.Plan?, onChange: (Int?) -> Unit) {
+private fun PageCount(sheets: Int?, auto: Int?, plan: MapPrint.Plan?, onChange: (Int?) -> Unit) {
     Column(Modifier.padding(start = 36.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = sheets == null, onClick = { onChange(null) }, label = { Text("Readable size") })

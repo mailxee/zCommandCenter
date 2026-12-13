@@ -79,16 +79,6 @@ import com.example.xcommandcenter.ui.common.tabAccent
 import com.example.xcommandcenter.ui.common.tabIcon
 import kotlin.math.max
 
-/** Amber for links off the suggested route; red for a link Tidy links suggests removing. */
-internal val OffRouteColor = Color(0xFFE6A100)
-internal val RemoveColor = Color(0xFFD32F2F)
-
-/** A contradiction: purple and dotted, so it isn't taken for a suggested removal. */
-internal val ContradictColor = Color(0xFF8E24AA)
-
-/** Items of the other mode, which end this mode's networks: green, marked ⇄. */
-internal val OtherModeColor = Color(0xFF2E7D32)
-
 /**
  * The map of links (§2.57): items as boxes in their tab's colour, sized to their text, and lines
  * for links (§2.69, see [MapCanvas]). Pinch to zoom and drag to move; tap an item or a line to select it.

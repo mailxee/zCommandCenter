@@ -89,7 +89,7 @@ class MapPdfTest {
      * Draws every page of [plan] the way [MapPdf.write] does, onto pictures (Robolectric can't
      * write a PDF), saved to build/map-shots when that folder exists. Returns how many pages.
      */
-    private fun pages(plan: MapPdf.Plan, name: String): Int {
+    private fun pages(plan: MapPrint.Plan, name: String): Int {
         val measurer = TextMeasurer(createFontFamilyResolver(context), Density(1f), LayoutDirection.Ltr)
         val icons = MapPdf.Icons(context)
         var number = 0
@@ -99,7 +99,7 @@ class MapPdfTest {
             val bitmap = Bitmap.createBitmap((plan.pageWidth * k).toInt(), (plan.pageHeight * k).toInt(), Bitmap.Config.ARGB_8888)
             val canvas = android.graphics.Canvas(bitmap).apply { scale(k, k) }
             CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(canvas), Size(plan.pageWidth, plan.pageHeight)) {
-                with(MapPdf) { drawPage(plan, row, col, number, colors, "Messy Jobs (book)", LocalDate.of(2026, 11, 27), measurer, icons) }
+                with(MapPrint) { drawPage(plan, row, col, number, colors, "Messy Jobs (book)", MapPdf.dateText(LocalDate.of(2026, 11, 27)), measurer, icons) }
             }
             File("build/map-shots").takeIf { it.isDirectory }?.let { dir ->
                 File(dir, "$name-$number.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -123,8 +123,8 @@ class MapPdfTest {
         assertEquals(0.8f, big.scale)
         assertTrue("pages: ${big.columns} x ${big.rows}", big.pages > 1)
         // The pages, overlapping, cover the whole map.
-        assertTrue((big.areaWidth - MapPdf.OVERLAP) * big.columns + MapPdf.OVERLAP >= big.placed.width * big.scale)
-        assertTrue((big.areaHeight - MapPdf.OVERLAP) * big.rows + MapPdf.OVERLAP >= big.placed.height * big.scale)
+        assertTrue((big.areaWidth - MapPrint.OVERLAP) * big.columns + MapPrint.OVERLAP >= big.placed.width * big.scale)
+        assertTrue((big.areaHeight - MapPrint.OVERLAP) * big.rows + MapPrint.OVERLAP >= big.placed.height * big.scale)
         // Bigger paper, fewer pages.
         assertTrue(MapPdf.plan(context, view(state(8, 7)), Paper.A3, PdfFit.PAGES).pages < big.pages)
         assertEquals(big.pages, pages(big, "map-pages"))

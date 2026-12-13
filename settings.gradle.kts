@@ -24,3 +24,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "xCommandCenter"
 include(":app")
+include(":web")

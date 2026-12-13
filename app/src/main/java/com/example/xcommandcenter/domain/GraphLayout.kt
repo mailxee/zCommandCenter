@@ -64,8 +64,8 @@ object GraphLayout {
         val neighbours = LinkedHashMap<ItemRef, LinkedHashMap<ItemRef, Int>>()
         fun add(a: ItemRef, b: ItemRef, cost: Int) {
             if (a !in inGraph || b !in inGraph || a == b) return
-            neighbours.getOrPut(a) { LinkedHashMap() }.merge(b, cost, ::minOf)
-            neighbours.getOrPut(b) { LinkedHashMap() }.merge(a, cost, ::minOf)
+            neighbours.getOrPut(a) { LinkedHashMap() }.let { m -> m[b] = m[b]?.let { minOf(it, cost) } ?: cost }
+            neighbours.getOrPut(b) { LinkedHashMap() }.let { m -> m[a] = m[a]?.let { minOf(it, cost) } ?: cost }
         }
         firm.forEach { (a, b) -> add(a, b, 0) }
         edges.forEach { (a, b) -> add(a, b, 1) }
@@ -130,7 +130,7 @@ object GraphLayout {
             if (layerOf(only) < layerOf(n)) only to n else null
         }.groupBy({ it.first }, { it.second }).filterValues { it.size >= 2 }
         val stacked = stacks.values.flatten().toSet()
-        val rows = list.filter { it !in stacked }.groupBy(layerOf).toSortedMap().values.map { it.toMutableList() }
+        val rows = list.filter { it !in stacked }.groupBy(layerOf).toList().sortedBy { it.first }.map { it.second.toMutableList() }
         val place = HashMap<ItemRef, Float>()
         rows.forEach { row -> row.forEachIndexed { i, n -> place[n] = i - (row.size - 1) / 2f } }
         repeat(4) { sweep ->
