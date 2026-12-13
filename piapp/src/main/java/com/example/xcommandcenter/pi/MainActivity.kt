@@ -63,6 +63,26 @@ import java.util.Date
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val crash = PiApp.crashFile(application)
+        if (crash.exists()) {
+            // Shown without Compose, in case Compose is what failed.
+            val text = crash.readText()
+            crash.delete()
+            setContentView(
+                android.widget.ScrollView(this).apply {
+                    fitsSystemWindows = true
+                    addView(
+                        android.widget.TextView(this@MainActivity).apply {
+                            setTextIsSelectable(true)
+                            setPadding(32, 32, 32, 32)
+                            this.text = "ME Pi closed last time with this error. Please send a screenshot or copy it. " +
+                                "Open ME Pi again to carry on.\n\n$text"
+                        },
+                    )
+                },
+            )
+            return
+        }
         enableEdgeToEdge()
         setContent {
             MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
