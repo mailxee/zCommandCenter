@@ -1,12 +1,16 @@
 package com.example.xcommandcenter.pi
 
+import android.Manifest
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -201,11 +205,10 @@ private fun Step(n: Int, title: String, content: @Composable ColumnScope.() -> U
 private fun Setup(context: Context, code: String, piAddress: String) {
     val scope = rememberCoroutineScope()
     val piName = runCatching { Uri.parse(piAddress).host }.getOrNull() ?: "xp3big"
-    val server = remember(code) { CodeServer(context.applicationContext, code) }
-    var sharing by remember { mutableStateOf(false) }
-    var log by remember { mutableStateOf<String?>(null) }
+    val share by ShareService.current.collectAsStateWithLifecycle()
     var address by remember { mutableStateOf(CodeServer.wifiAddress()) }
-    DisposableEffect(server) { onDispose { server.stop() } }
+    // The notification shows sharing is on, with a Stop button; sharing works without it too.
+    val notify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     fun open(url: String) = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
 
     Section("Set up or update the Pi")
@@ -230,26 +233,28 @@ private fun Setup(context: Context, code: String, piAddress: String) {
     }
     Step(4, "Send the viewer from this phone to the Pi") {
         Body(
-            "Connect the phone to the same Wi-Fi as the Pi and keep this screen open. Switch sharing on, then paste the command " +
+            "Connect the phone to the same Wi-Fi as the Pi and switch sharing on, then paste the command " +
                 "into the Pi's terminal. It also sets the upload code shown above.",
         )
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
             Text("Share the Pi viewer", Modifier.weight(1f))
-            Switch(sharing, { on ->
+            Switch(share.on, { on ->
                 if (on) {
                     address = CodeServer.wifiAddress()
-                    try { server.start(scope) { log = it }; sharing = true; log = null } catch (e: Exception) { log = "✖ Couldn't start sharing: ${e.message}" }
+                    if (Build.VERSION.SDK_INT >= 33) notify.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    ShareService.start(context)
                 } else {
-                    server.stop(); sharing = false
+                    ShareService.stop(context)
                 }
             })
         }
         when {
-            !sharing -> {}
+            !share.on -> {}
             address == null -> Body("✖ This phone isn't on Wi-Fi. Connect to the same Wi-Fi as the Pi, then switch sharing off and on.")
-            else -> Command("curl -fsSL http://$address:${server.port}/get | sudo sh")
+            else -> Command("curl -fsSL http://$address:8767/get | sudo sh")
         }
-        log?.let { Text(it, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp)) }
+        if (share.on) Body("Sharing keeps working while you use another app, such as Termux or a browser, for the Pi's terminal.")
+        share.log?.let { Text(it, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp)) }
     }
     Step(5, "Check it's running") {
         Body("At the end the installer prints the web address. Tap Test above (Tailscale on), then Send now, then Open.")
