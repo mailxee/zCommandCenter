@@ -31,8 +31,8 @@ interface TaskDao : ItemCleanup {
     @Query("SELECT * FROM tasks WHERE id = :id")
     suspend fun get(id: Long): TaskEntity?
 
-    /** The sortOrder for a new item: after every other one. */
-    @Query("SELECT COALESCE(MAX(sortOrder) + 1, 0) FROM tasks")
+    /** The sortOrder for a new item: ahead of every other one, so new items show first. */
+    @Query("SELECT COALESCE(MIN(sortOrder) - 1, 0) FROM tasks")
     suspend fun newSortOrder(): Int
 
     @Query("UPDATE tasks SET sortOrder = :sortOrder WHERE id = :id")

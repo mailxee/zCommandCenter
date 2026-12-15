@@ -23,8 +23,8 @@ interface HabitDao : ItemCleanup {
     @Query("SELECT date FROM habit_marks WHERE habitId = :habitId")
     suspend fun markDates(habitId: Long): List<LocalDate>
 
-    /** The sortOrder for a new item: after every other one. */
-    @Query("SELECT COALESCE(MAX(sortOrder) + 1, 0) FROM habits")
+    /** The sortOrder for a new item: ahead of every other one, so new items show first. */
+    @Query("SELECT COALESCE(MIN(sortOrder) - 1, 0) FROM habits")
     suspend fun newSortOrder(): Int
 
     @Query("UPDATE habits SET sortOrder = :sortOrder WHERE id = :id")

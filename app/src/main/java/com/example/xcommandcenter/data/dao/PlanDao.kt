@@ -26,8 +26,8 @@ interface PlanDao : ItemCleanup {
     @Query("SELECT * FROM plans WHERE id = :id")
     suspend fun get(id: Long): PlanEntity?
 
-    /** The sortOrder for a new item: after every other one. */
-    @Query("SELECT COALESCE(MAX(sortOrder) + 1, 0) FROM plans")
+    /** The sortOrder for a new item: ahead of every other one, so new items show first. */
+    @Query("SELECT COALESCE(MIN(sortOrder) - 1, 0) FROM plans")
     suspend fun newSortOrder(): Int
 
     @Query("UPDATE plans SET sortOrder = :sortOrder WHERE id = :id")

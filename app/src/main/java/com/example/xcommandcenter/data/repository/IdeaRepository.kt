@@ -70,6 +70,20 @@ class IdeaRepository(
         reminders.removeOrphans()
     }
 
+    /**
+     * Deletes idea [id] and every idea below it, as one recycle bin entry named after it, so they
+     * all come back together. Returns how many ideas were deleted (0 if it is gone).
+     */
+    suspend fun deleteWithBelow(id: Long): Int {
+        val root = dao.get(id) ?: return 0
+        val ids = PlanTree.subtreeIds(id, dao.getAll(), { it.id }, { it.parentId })
+        val refs = listOf(ItemRef(ItemType.IDEA, id)) + (ids - id).map { ItemRef(ItemType.IDEA, it) }
+        val delete: suspend () -> Unit = { refs.asReversed().forEach { dao.delete(it.id) } }
+        if (bin == null) inTransaction { delete() } else bin.keep(refs, root.title, delete = delete)
+        reminders.removeOrphans()
+        return refs.size
+    }
+
     /** What [fromNote] made: the idea, and how many ideas went under it. */
     data class FromNote(val id: Long, val under: Int)
 
@@ -103,7 +117,7 @@ class IdeaRepository(
                 val order = nextOrder.getOrDefault(parent, 0)
                 nextOrder[parent] = order + 1
                 val (name, explanation) = nameOf(point.text)
-                made += dao.save(IdeaEntity(title = name, body = explanation, parentId = parent, sortOrder = order, createdAt = note.createdAt))
+                made += dao.save(IdeaEntity(title = name, body = explanation, parentId = parent, sortOrder = order, createdAt = note.createdAt), keepOrder = true)
             }
 
             val from = ItemRef(ItemType.NOTE, noteId)

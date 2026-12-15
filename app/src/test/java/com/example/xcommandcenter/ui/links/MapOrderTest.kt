@@ -57,13 +57,14 @@ class MapOrderTest {
         }
         val inNetwork = Routes.encodeRef(idea(root))
         var s = state(inNetwork) { it.tree.children[idea(root)]?.size == 3 }
-        assertEquals(listOf(zeta, alpha, mid).map(::idea), s.tree.children[idea(root)])
-        assertEquals(listOf(root, zeta, alpha, mid).map(::idea), s.nodes.map { it.entry.ref })
+        // Newest first, as on the Ideas tab.
+        assertEquals(listOf(mid, alpha, zeta).map(::idea), s.tree.children[idea(root)])
+        assertEquals(listOf(root, mid, alpha, zeta).map(::idea), s.nodes.map { it.entry.ref })
 
-        // Everything map: the top-level ideas in their order too (the app's starting ideas come first).
+        // Everything map: the top-level ideas in their order too (newest first).
         val ours = setOf(root, top2).map(::idea)
         s = state("") { st -> st.tree.roots.containsAll(ours) }
-        assertEquals(listOf(root, top2).map(::idea), s.tree.roots.filter { it in ours })
+        assertEquals(listOf(top2, root).map(::idea), s.tree.roots.filter { it in ours })
 
         // Moved on the Ideas tab: Mid first, then Zeta, then Alpha.
         runBlocking { c.ideaRepository.reorder(listOf(root, mid, zeta, alpha, top2)) }

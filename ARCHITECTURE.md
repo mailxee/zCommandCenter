@@ -1858,6 +1858,21 @@ with the page size set by `@page` (where "Save as PDF" also works).
 webpack are not used), then `:piapp:assembleDebug` or `assembleRelease` bundles it. A sample copy
 for trying the web app: `ME_WEB_SAMPLE=<dir> ./gradlew :app:testDebugUnitTest --tests '*WebSampleTest*'`.
 
+### 2.95 New items first, and deleting an idea with the ideas below it
+
+**New items first.** A new task, habit, plan, book, idea, note, quote or person gets a `sortOrder`
+one below the lowest (`newSortOrder()`: `MIN(sortOrder) - 1`), so it shows first in its tab's own
+order and first among its siblings in the Plans and Ideas trees. Sorted views (Tasks by due date and
+the like) still place it by their sort. A new line in an item's list (checklist, note, idea or person
+lists) goes first too (`ListLines.add`), and the field that adds it sits above the list. Ideas made
+from a note's outline keep the outline's order (`IdeaDao.save(keepOrder = true)`). A book's chapters
+stay in reading order.
+
+**Deleting with the ideas below.** Deleting an idea that has ideas under it offers both: this one
+only (the ideas under it move up a level, as before), or it and all the ideas below it
+(`IdeaRepository.deleteWithBelow`), kept as one recycle bin entry named after it, so they come back
+together, still under it. `DetailScaffold`'s `deleteMore` adds the second choice to the dialog.
+
 ---
 
 ## 3. Walkthrough: marking a habit done from the Habits tab

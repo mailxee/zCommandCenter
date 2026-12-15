@@ -111,7 +111,16 @@ fun IdeaDetailScreen(
         onBack = onBack,
         onSave = viewModel::save,
         onDelete = if (id == 0L) null else viewModel::delete,
-        deleteWarning = "The ideas under it move up one level. All of its links are removed.",
+        deleteWarning = viewModel.belowCount().let { below ->
+            when (below) {
+                0 -> "All of its links are removed."
+                1 -> "It has 1 idea under it: move just this one to the bin (that idea moves up one level), or both. All of their links are removed."
+                else -> "It has $below ideas under it: move just this one to the bin (they move up one level), or all of them. All of their links are removed."
+            }
+        },
+        deleteMore = viewModel.belowCount().takeIf { it > 0 }?.let { below ->
+            (if (below == 1) "Move it and the idea under it" else "Move it and the $below under it") to viewModel::deleteWithBelow
+        },
         menu = if (id == 0L) null else { close ->
             DropdownMenuItem(
                 text = { Text("Export this network") },

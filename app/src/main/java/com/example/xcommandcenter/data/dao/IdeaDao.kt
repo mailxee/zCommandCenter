@@ -25,8 +25,8 @@ interface IdeaDao : ItemCleanup {
     @Query("SELECT * FROM ideas WHERE id = :id")
     suspend fun get(id: Long): IdeaEntity?
 
-    /** The sortOrder for a new idea: after every other one. */
-    @Query("SELECT COALESCE(MAX(sortOrder) + 1, 0) FROM ideas")
+    /** The sortOrder for a new idea: ahead of every other one, so new items show first. */
+    @Query("SELECT COALESCE(MIN(sortOrder) - 1, 0) FROM ideas")
     suspend fun newSortOrder(): Int
 
     @Query("UPDATE ideas SET sortOrder = :sortOrder WHERE id = :id")
@@ -51,10 +51,11 @@ interface IdeaDao : ItemCleanup {
 
     /** Inserts or updates the editable fields; a stored idea keeps its position. */
     @Transaction
-    suspend fun save(idea: IdeaEntity): Long {
+    suspend fun save(idea: IdeaEntity, keepOrder: Boolean = false): Long {
         val stored = if (idea.id == 0L) null else get(idea.id)
         return if (stored == null) {
-            insert(idea.copy(id = 0, sortOrder = newSortOrder()))
+            // A new idea goes first, unless it comes with its place (the points of a note, in order).
+            insert(idea.copy(id = 0, sortOrder = if (keepOrder) idea.sortOrder else newSortOrder()))
         } else {
             update(idea.copy(sortOrder = stored.sortOrder))
             idea.id

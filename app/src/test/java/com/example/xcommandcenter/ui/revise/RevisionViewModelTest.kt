@@ -50,6 +50,7 @@ class RevisionViewModelTest {
         val a = idea("A", root, 0)
         val a1 = idea("A1", a, 0)
         val b = idea("B", root, 1)
+        runBlocking { c.ideaRepository.reorder(listOf(a, b)) } // new ideas go first; A then B
         val setId = runBlocking { c.revisionRepository.addSet(ItemRef(ItemType.IDEA, root)) }
         val vm = model(setId, "READ")
         assertEquals(key(root), vm.key)
@@ -77,6 +78,7 @@ class RevisionViewModelTest {
         val root = idea("Root")
         val a = idea("A", root, 0)
         val b = idea("B", root, 1)
+        runBlocking { c.ideaRepository.reorder(listOf(a, b)) }
         val person = runBlocking { c.personRepository.save(PersonEntity(name = "Ada"), com.example.xcommandcenter.data.repository.PersonLists()) }
         runBlocking {
             c.linkRepository.link(ItemRef(ItemType.IDEA, a), ItemRef(ItemType.IDEA, b))

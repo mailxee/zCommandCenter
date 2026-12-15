@@ -29,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -48,6 +49,8 @@ fun DetailScaffold(
     onSave: ((close: Boolean) -> Unit)?,
     onDelete: (() -> Unit)?,
     deleteWarning: String = "This also removes all of its links.",
+    /** A second way to delete, offered beside the first in the confirmation: its button text and action. */
+    deleteMore: Pair<String, () -> Unit>? = null,
     /** Extra actions in a ⋮ menu in the title bar, each given a way to close the menu; none without. */
     menu: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
@@ -123,9 +126,18 @@ fun DetailScaffold(
             title = { Text("Move to the recycle bin?") },
             text = { Text("$deleteWarning\n\nIt can be put back, with its links, from the recycle bin in Settings.") },
             confirmButton = {
-                TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("Move to bin") }
+                if (deleteMore == null) {
+                    TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("Move to bin") }
+                } else {
+                    // Stacked: two ways to delete, then Cancel.
+                    Column(horizontalAlignment = Alignment.End) {
+                        TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("Move this one to bin") }
+                        TextButton(onClick = { confirmDelete = false; deleteMore.second() }) { Text(deleteMore.first) }
+                        TextButton(onClick = { confirmDelete = false }) { Text("Cancel") }
+                    }
+                }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+            dismissButton = if (deleteMore == null) ({ TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } }) else null,
         )
     }
 

@@ -47,7 +47,7 @@ data class ListLine(val key: Long, val text: String, val done: Boolean = false)
 
 /**
  * A bulleted list edited in place: edit, swipe away to remove, or drag items to a new place, and add new ones at
- * the end. With [checkable], each item has a checkbox instead of a bullet (a task's checklist);
+ * the top, from the field above the list. With [checkable], each item has a checkbox instead of a bullet (a task's checklist);
  * without, items are plain bullets (a note's list). [leading], when given, draws the start of each
  * row instead (a person's profiles and items show what each one is). [onMove] gets the item's old
  * and new index; [addLabel] labels the field that adds an item.
@@ -87,6 +87,27 @@ fun ListEditor(
                     )
                 }
             }
+        }
+    }
+    if (!moving) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 4.dp)) {
+        OutlinedTextField(
+            value = newItem,
+            // Wraps and grows as it fills; Enter (a line break) adds the item rather than breaking it.
+            onValueChange = { text ->
+                val cut = text.indexOf('\n')
+                if (cut < 0) newItem = text else {
+                    newItem = text.substring(0, cut)
+                    add()
+                }
+            },
+            label = { Text(addLabel) },
+            maxLines = 6,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { add() }),
+            modifier = Modifier.weight(1f),
+        )
+        IconButton(onClick = add, enabled = newItem.isNotBlank()) {
+            Icon(painterResource(R.drawable.ic_add), contentDescription = "Add item")
         }
     }
     ReorderableColumn(list = lines, onSettle = onMove) { index, line, dragging ->
@@ -163,27 +184,6 @@ fun ListEditor(
             }
         }
     }
-    if (!moving) Row(verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(
-            value = newItem,
-            // Wraps and grows as it fills; Enter (a line break) adds the item rather than breaking it.
-            onValueChange = { text ->
-                val cut = text.indexOf('\n')
-                if (cut < 0) newItem = text else {
-                    newItem = text.substring(0, cut)
-                    add()
-                }
-            },
-            label = { Text(addLabel) },
-            maxLines = 6,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { add() }),
-            modifier = Modifier.weight(1f),
-        )
-        IconButton(onClick = add, enabled = newItem.isNotBlank()) {
-            Icon(painterResource(R.drawable.ic_add), contentDescription = "Add item")
-        }
-    }
 }
 
 /** Behind an item being swiped away: a red strip with a bin on the side it is uncovered from. */
@@ -210,7 +210,8 @@ class ListLines {
 
     fun line(text: String, done: Boolean = false) = ListLine(nextKey++, text, done)
 
-    fun add(lines: List<ListLine>, text: String): List<ListLine> = if (text.isBlank()) lines else lines + line(text.trim())
+    /** A new item goes first. */
+    fun add(lines: List<ListLine>, text: String): List<ListLine> = if (text.isBlank()) lines else listOf(line(text.trim())) + lines
 
     fun update(lines: List<ListLine>, key: Long, transform: (ListLine) -> ListLine): List<ListLine> =
         lines.map { if (it.key == key) transform(it) else it }

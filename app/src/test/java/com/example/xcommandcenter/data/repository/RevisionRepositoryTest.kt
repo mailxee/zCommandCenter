@@ -32,6 +32,7 @@ class RevisionRepositoryTest {
     fun anIdeaWithWhatIsUnderItComesUpAFewNewADay() = runBlocking {
         val root = idea("Messy Jobs")
         val kids = (0 until 6).map { idea("Point $it", root, it) }
+        c.ideaRepository.reorder(kids) // new ideas go first; these read in the order made
         val setId = rev.addSet(ref(root))
         val summary = rev.observeSets().first().single { it.set.id == setId }
         assertEquals("Messy Jobs", summary.title)

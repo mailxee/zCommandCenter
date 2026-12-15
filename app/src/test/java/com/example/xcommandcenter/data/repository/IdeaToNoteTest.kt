@@ -34,9 +34,10 @@ class IdeaToNoteTest {
             IdeaEntity(title = "Messy Jobs", body = "A book.", kind = IdeaKind.VISION, createdAt = 0),
             listOf(IdeaListItemEntity(ideaId = 0, position = 0, text = "its own point")),
         )
-        val autonomy = c.ideaRepository.save(IdeaEntity(title = "Autonomy threshold", body = "where AI\nworks alone", parentId = root, sortOrder = 0))
+        // Made last-first, as a new idea goes first among its siblings.
+        val satiation = c.ideaRepository.save(IdeaEntity(title = "Satiation: demand", parentId = root))
+        val autonomy = c.ideaRepository.save(IdeaEntity(title = "Autonomy threshold", body = "where AI\nworks alone", parentId = root))
         val cruise = c.ideaRepository.save(IdeaEntity(title = "Adaptive cruise control", parentId = autonomy))
-        val satiation = c.ideaRepository.save(IdeaEntity(title = "Satiation: demand", parentId = root, sortOrder = 1))
         ids += listOf(root, autonomy, cruise, satiation)
         c.tagRepository.add(ItemRef(ItemType.IDEA, root), "books")
     }

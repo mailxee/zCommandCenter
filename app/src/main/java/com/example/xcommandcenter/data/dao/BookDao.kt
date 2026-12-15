@@ -30,8 +30,8 @@ interface BookDao : ItemCleanup {
     @Query("SELECT * FROM books WHERE id = :id")
     fun observe(id: Long): Flow<BookEntity?>
 
-    /** The sortOrder for a new item: after every other one. */
-    @Query("SELECT COALESCE(MAX(sortOrder) + 1, 0) FROM books")
+    /** The sortOrder for a new item: ahead of every other one, so new items show first. */
+    @Query("SELECT COALESCE(MIN(sortOrder) - 1, 0) FROM books")
     suspend fun newSortOrder(): Int
 
     @Query("UPDATE books SET sortOrder = :sortOrder WHERE id = :id")

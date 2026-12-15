@@ -179,4 +179,11 @@ class IdeaDetailViewModel(
     }
 
     fun delete() = deleteThen { repository.delete(it) }
+
+    /** How many ideas are below this one, for offering to delete them with it. */
+    fun belowCount(): Int = itemId.value.takeIf { it != 0L }?.let { id ->
+        PlanTree.subtreeIds(id, allIdeas.value, { it.id }, { it.parentId }).size - 1
+    } ?: 0
+
+    fun deleteWithBelow() = deleteThen { repository.deleteWithBelow(it) }
 }
