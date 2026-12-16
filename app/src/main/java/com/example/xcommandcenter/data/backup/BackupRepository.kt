@@ -99,11 +99,20 @@ class BackupRepository(
                 readGoogleDoc(uri)
             } else {
                 try {
-                    (context.contentResolver.openInputStream(uri) ?: error("Can't open the chosen file")).use { WordOutline.read(it) }
+                    val bytes = (context.contentResolver.openInputStream(uri) ?: error("Can't open the chosen file")).use { it.readBytes() }
+                    // A PDF shared to the app (e.g. Google Docs' "Send a copy" as PDF) is read as one.
+                    if (bytes.size >= 4 && String(bytes, 0, 4, Charsets.ISO_8859_1) == "%PDF") {
+                        if (!GoogleDocExport.readsPdf) {
+                            throw ImportException("Reading a PDF needs Android 15 or later. Send the doc as Word (.docx) instead. Nothing was imported.")
+                        }
+                        GoogleDocExport.read(GoogleDocExport.PDF, bytes.inputStream())
+                    } else {
+                        WordOutline.read(bytes.inputStream())
+                    }
                 } catch (e: ImportException) {
                     throw e
                 } catch (e: Exception) {
-                    throw ImportException("This file couldn't be read as a Word document (.docx). Nothing was imported.")
+                    throw ImportException("This file couldn't be read as a Word document (.docx) or a PDF. Nothing was imported.")
                 }
             }
             IdeaImportPreview(

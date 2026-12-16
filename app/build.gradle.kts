@@ -5,6 +5,14 @@ plugins {
     alias(libs.plugins.room)
 }
 
+// The version of the next build handed out; the APK is named with it ("ManageEverything-1.9-debug.apk").
+// A release build may set VERSION_CODE instead (see RELEASING.md).
+val APP_VERSION = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 9
+
+base {
+    archivesName = "ManageEverything-1.$APP_VERSION"
+}
+
 android {
     namespace = "com.example.xcommandcenter"
     compileSdk {
@@ -17,10 +25,10 @@ android {
         applicationId = "com.xeeshan.manage_everything"
         minSdk = 26
         targetSdk = 37
-        // Each Play upload needs a higher versionCode than the last: a release build passes it in
-        // VERSION_CODE (see RELEASING.md); otherwise it is 1.
-        versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
-        versionName = "1.0"
+        // Each Play upload needs a higher versionCode than the last. Raised with each build handed
+        // out, the name following it ("1.9" for 9).
+        versionCode = APP_VERSION
+        versionName = "1.$APP_VERSION"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -5,6 +5,11 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// The APK is named with the version ("MEPi-1.5-debug.apk").
+base {
+    archivesName = "MEPi-1.5"
+}
+
 android {
     namespace = "com.example.xcommandcenter.pi"
     compileSdk {

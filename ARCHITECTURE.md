@@ -1890,7 +1890,9 @@ message lists what Drive offered and what failed.
 In practice Drive offers a Google Doc only as a PDF, so there are two more ways in:
 
 - **Sharing.** `MainActivity` takes a Word document sent to it (`ACTION_SEND`) or opened with it
-  (`ACTION_VIEW`), as the Google Docs app's ⋮ › Share & export › Send a copy › Word does. The file
+  (`ACTION_VIEW`), as the Google Docs app's ⋮ › Share & export › Send a copy › Word does. Sending
+  takes the other types apps label a Word file with (`application/msword`, `octet-stream`, `zip`)
+  and PDFs; a file starting "%PDF" is read as one. The file
   goes through `AppNavHost` to `HomeScreen`, which previews its ideas as if it had been picked. Only
   a fresh start takes the starting intent's file, so a rotation doesn't import it again.
 - **PDF (Android 15 and later).** `GoogleDocExport` copies Drive's PDF to a file and reads its text

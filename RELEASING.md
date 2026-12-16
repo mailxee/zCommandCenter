@@ -34,8 +34,9 @@ request.
 1. Provide the upload keystore file and its password for that build only. Never commit them;
    `.gitignore` keeps keystores out of the repository.
 2. Choose a `VERSION_CODE` higher than the last one uploaded to Play (Play rejects a versionCode
-   it has seen before; the Play Console shows the last one). Change `versionName` in
-   `app/build.gradle.kts` when you want the version users see to change.
+   it has seen before; the Play Console shows the last one). Without it, the build uses
+   `APP_VERSION` in `app/build.gradle.kts`, raised with each build handed out. The version users
+   see follows it ("1.12" for 12), and the APK or bundle is named with it.
 3. Build:
 
    ```
@@ -43,7 +44,7 @@ request.
    VERSION_CODE=12 bash gradlew bundleRelease
    ```
 
-4. Upload `app/build/outputs/bundle/release/app-release.aab` in the Play Console.
+4. Upload `app/build/outputs/bundle/release/ManageEverything-1.<version>-release.aab` in the Play Console.
 
 Use **Play App Signing** (the default for new apps): Google keeps the key that signs what users
 install, and this upload key only proves uploads come from you. If the upload key is ever lost
