@@ -189,10 +189,10 @@ class WordOutlineTest {
         override fun onCreate() = true
         override fun getType(uri: android.net.Uri) = com.example.xcommandcenter.ui.common.GOOGLE_DOC_MIME
         override fun getStreamTypes(uri: android.net.Uri, filter: String) =
-            arrayOf(com.example.xcommandcenter.ui.common.DOCX_MIME).filter { android.content.ClipDescription.compareMimeTypes(it, filter) }.toTypedArray()
+            exports.keys.filter { android.content.ClipDescription.compareMimeTypes(it, filter) }.toTypedArray()
         override fun openTypedAssetFile(uri: android.net.Uri, filter: String, opts: android.os.Bundle?): android.content.res.AssetFileDescriptor {
-            require(filter == com.example.xcommandcenter.ui.common.DOCX_MIME)
-            val f = java.io.File.createTempFile("doc", ".docx").apply { writeBytes(bytes) }
+            val bytes = exports[filter] ?: throw java.io.FileNotFoundException("Not offered: $filter")
+            val f = java.io.File.createTempFile("doc", ".bin").apply { writeBytes(bytes) }
             return android.content.res.AssetFileDescriptor(android.os.ParcelFileDescriptor.open(f, android.os.ParcelFileDescriptor.MODE_READ_ONLY), 0, f.length())
         }
         override fun openFile(uri: android.net.Uri, mode: String): android.os.ParcelFileDescriptor = throw java.io.FileNotFoundException("virtual")
@@ -203,17 +203,63 @@ class WordOutlineTest {
         override fun delete(uri: android.net.Uri, s: String?, a: Array<out String>?) = 0
 
         companion object {
-            var bytes = ByteArray(0)
+            var exports = mapOf<String, ByteArray>()
         }
     }
 
     @Test
-    fun aGoogleDocComesAsItsWordExport() = kotlinx.coroutines.runBlocking {
-        FakeDrive.bytes = docx(point(0, r("First", true), r(" — one.")), point(1, r("Under it")), withStyles = false)
-        org.robolectric.Robolectric.setupContentProvider(FakeDrive::class.java, "fake.drive")
-        val c = (androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>() as com.example.xcommandcenter.XCommandCenterApp).container
-        val preview = c.backupRepository.previewIdeas(android.net.Uri.parse("content://fake.drive/doc/1"), word = true)
+    fun aGoogleDocComesAsItsWordExport() {
+        FakeDrive.exports = mapOf(
+            com.example.xcommandcenter.ui.common.DOCX_MIME to docx(point(0, r("First", true), r(" — one.")), point(1, r("Under it")), withStyles = false),
+        )
+        val preview = fromDrive()
         assertEquals("Plan v1.2", preview.rootTitle)
         assertEquals(setOf("First", "Under it"), preview.network.ideas.map { it.title }.toSet())
+    }
+
+    private fun fromDrive() = kotlinx.coroutines.runBlocking {
+        org.robolectric.Robolectric.setupContentProvider(FakeDrive::class.java, "fake.drive")
+        val c = (androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>() as com.example.xcommandcenter.XCommandCenterApp).container
+        c.backupRepository.previewIdeas(android.net.Uri.parse("content://fake.drive/doc/1"), word = true)
+    }
+
+    private fun parents(preview: IdeaImportPreview): Map<String, String?> {
+        val byId = preview.network.ideas.associateBy { it.id }
+        return preview.network.ideas.associate { it.title to it.parentId?.let { p -> byId[p]?.title } }
+    }
+
+    // Google's own web-page export: flat lists, each level its own <ul> with the level in its class, bold by a class.
+    @Test
+    fun aGoogleDocComesAsAWebPageWhenThereIsNoWordExport() {
+        val page = """<html><head><style type="text/css">.c3{font-weight:700}.c1{color:#000}</style></head><body class="c5">
+            <p class="title"><span>Trip &amp; plans</span></p>
+            <h1 class="c2"><span class="c3">Getting there</span></h1>
+            <ul class="c4 lst-kix_abc-0 start"><li class="c1 li-bullet-0"><span class="c3">Train</span><span class="c1">: cheaper and slow.</span></li></ul>
+            <ul class="c4 lst-kix_abc-1 start"><li class="c1 li-bullet-0"><span class="c1">Book early</span></li></ul>
+            <ul class="c4 lst-kix_abc-0"><li class="c1 li-bullet-0"><span class="c1">Fly</span></li></ul>
+            <p class="c1"><span>Only if cheap.</span></p>
+            </body></html>""".trimIndent()
+        FakeDrive.exports = mapOf("text/html" to page.toByteArray(), "application/pdf" to ByteArray(1))
+        val preview = fromDrive()
+        assertEquals("Trip & plans", preview.rootTitle)
+        assertEquals(mapOf("Getting there" to null, "Train" to "Getting there", "Book early" to "Train", "Fly" to "Getting there"), parents(preview))
+        assertEquals("cheaper and slow.", preview.network.ideas.first { it.title == "Train" }.body)
+        assertTrue(preview.network.ideas.first { it.title == "Fly" }.body.contains("Only if cheap."))
+    }
+
+    @Test
+    fun aGoogleDocComesAsTextWhenThatIsAllThereIs() {
+        FakeDrive.exports = mapOf("text/plain" to "\uFEFFShopping\r\n\r\n● Fruit\r\n   ○ Apples\r\n● Bread\r\n".toByteArray())
+        val preview = fromDrive()
+        assertEquals("Shopping", preview.rootTitle)
+        assertEquals(mapOf("Fruit" to null, "Apples" to "Fruit", "Bread" to null), parents(preview))
+    }
+
+    @Test
+    fun whenNothingCanBeReadTheMessageSaysWhatDriveOffered() {
+        FakeDrive.exports = mapOf("application/pdf" to ByteArray(1))
+        val e = runCatching { fromDrive() }.exceptionOrNull()
+        assertTrue(e is ImportException)
+        assertTrue(e!!.message!!.contains("application/pdf"))
     }
 }

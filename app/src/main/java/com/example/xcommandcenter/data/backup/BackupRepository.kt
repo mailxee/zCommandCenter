@@ -95,20 +95,16 @@ class BackupRepository(
         // A Google Doc's name has no extension, and may have a dot of its own ("Plan v1.2").
         val stem = fileName?.replace(Regex("\\.(docx|xlsx)$", RegexOption.IGNORE_CASE), "")?.trim()?.ifEmpty { null }
         if (word) {
-            val google = isGoogleDoc(uri)
-            val outline = try {
-                openWord(uri, google).use { WordOutline.read(it) }
-            } catch (e: ImportException) {
-                throw e
-            } catch (e: Exception) {
-                throw ImportException(
-                    if (google) {
-                        "Google Drive didn't hand over this Google Doc as a Word document. In Google Docs, use File › Download › " +
-                            "Microsoft Word (.docx), then import that file. Nothing was imported."
-                    } else {
-                        "This file couldn't be read as a Word document (.docx). Nothing was imported."
-                    },
-                )
+            val outline = if (isGoogleDoc(uri)) {
+                readGoogleDoc(uri)
+            } else {
+                try {
+                    (context.contentResolver.openInputStream(uri) ?: error("Can't open the chosen file")).use { WordOutline.read(it) }
+                } catch (e: ImportException) {
+                    throw e
+                } catch (e: Exception) {
+                    throw ImportException("This file couldn't be read as a Word document (.docx). Nothing was imported.")
+                }
             }
             IdeaImportPreview(
                 fileName = fileName, network = outline.network, rootTitle = outline.title ?: stem ?: "Imported ideas", wrap = true,
@@ -134,7 +130,6 @@ class BackupRepository(
         dao.addIdeas(network, parentId).copy(skipped = preview.skipped)
     }
 
-    /** The name the file at [uri] is shown with, if the app that holds it says. */
     /** A Google Doc picked from Drive: a "virtual" file with no bytes of its own, only ways to export it. */
     private fun isGoogleDoc(uri: Uri): Boolean = runCatching {
         val r = context.contentResolver
@@ -142,16 +137,41 @@ class BackupRepository(
             (r.getType(uri) != DOCX_MIME && r.getStreamTypes(uri, DOCX_MIME)?.isNotEmpty() == true)
     }.getOrDefault(false)
 
-    /** The Word document at [uri]; for a Google Doc, Drive's export of it as one (§2.96). */
-    private fun openWord(uri: Uri, google: Boolean): java.io.InputStream {
+    /**
+     * A Google Doc, through one of the forms Drive will export it as (§2.96): a Word document if
+     * offered, else a web page or plain text. If none can be read, the message says what Drive
+     * offered and what went wrong, so the cause can be found.
+     */
+    private fun readGoogleDoc(uri: Uri): WordOutline.Result {
         val r = context.contentResolver
-        if (google) {
-            val fd = r.openTypedAssetFileDescriptor(uri, DOCX_MIME, null) ?: error("No Word export")
-            return fd.createInputStream()
+        val offered = runCatching { r.getStreamTypes(uri, "*/*")?.toList() }.getOrNull().orEmpty()
+        val wanted = listOf(DOCX_MIME, GoogleDocExport.HTML, GoogleDocExport.ZIP, GoogleDocExport.TEXT)
+        // Drive may answer only for the exact type, so with nothing listed every one is tried.
+        val tries = if (offered.isEmpty()) wanted else wanted.filter { w -> offered.any { it.substringBefore(';').equals(w, true) } }
+        val problems = mutableListOf<String>()
+        for (mime in tries) {
+            try {
+                val fd = r.openTypedAssetFileDescriptor(uri, mime, null) ?: error("nothing came")
+                return fd.createInputStream().use { input ->
+                    if (mime == DOCX_MIME) WordOutline.read(input) else GoogleDocExport.read(mime, input)
+                }
+            } catch (e: ImportException) {
+                // No outline in it: another form won't have one either.
+                if (e.message?.startsWith("No outline") == true) throw e
+                problems += "$mime: ${e.message}"
+            } catch (e: Exception) {
+                problems += "$mime: ${e.javaClass.simpleName}${e.message?.let { m -> " $m" }.orEmpty()}"
+            }
         }
-        return r.openInputStream(uri) ?: error("Can't open the chosen file")
+        throw ImportException(
+            "Google Drive wouldn't hand over this Google Doc in a form that could be read. " +
+                "Drive offers: ${offered.joinToString().ifEmpty { "nothing" }}. " +
+                (if (problems.isEmpty()) "" else "Tried: ${problems.joinToString("; ")}. ") +
+                "In Google Docs, File › Download › Microsoft Word (.docx) gives a file that can be imported. Nothing was imported.",
+        )
     }
 
+    /** The name the file at [uri] is shown with, if the app that holds it says. */
     private fun displayName(uri: Uri): String? = runCatching {
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
             if (c.moveToFirst()) c.getString(0) else null

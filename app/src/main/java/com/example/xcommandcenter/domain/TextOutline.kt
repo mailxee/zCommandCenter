@@ -13,7 +13,7 @@ object TextOutline {
     data class Result(val points: List<Point>, val rest: String)
 
     // A number is a list number with a dot or bracket after it, or in parts ("1.2"): "2026 was good" isn't a point.
-    private val marker = Regex("""^([ \t]*)([-*•–+]|\d+(?:\.\d+)*[.)]|\d+(?:\.\d+)+|[a-z][.)])[ \t]+(?:\[[ xX]\][ \t]+)?(.*\S.*)$""")
+    private val marker = Regex("""^([ \t]*)([-*•–+●○■◦▪]|\d+(?:\.\d+)*[.)]|\d+(?:\.\d+)+|[a-z][.)])[ \t]+(?:\[[ xX]\][ \t]+)?(.*\S.*)$""")
 
     /** Whether [text] has any list line in it. */
     fun hasPoints(text: String): Boolean = text.lineSequence().any { marker.matches(it) }

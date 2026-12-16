@@ -1878,10 +1878,14 @@ together, still under it. `DetailScaffold`'s `deleteMore` adds the second choice
 The Ideas tab's outline import takes a Google Doc as well as a Word document, without the app
 needing internet access. The file picker is offered `application/vnd.google-apps.document` too, so
 Google Docs show in Drive. A Google Doc is a "virtual" file there: it has no bytes of its own, but
-Drive's document provider exports it on request, so `BackupRepository.openWord` asks for it as a Word
-document (`openTypedAssetFileDescriptor` with the .docx type) and reads that with `WordOutline` as
-before. Nothing is saved in Drive or on the phone. If Drive won't export it, the message says to
-download it as .docx from Google Docs and import that.
+Drive's document provider exports it on request. `BackupRepository.readGoogleDoc` asks which types
+Drive offers (`getStreamTypes`) and opens the first readable one with `openTypedAssetFileDescriptor`:
+a Word document (read by `WordOutline`), else a web page, plain or zipped, else plain text (read by
+`GoogleDocExport`, which turns them into the same paragraphs, so `WordOutline.outline` builds the
+ideas the same way). The web-page reader knows Google's flat lists, whose level is in the class
+(`lst-kix_…-1`), and its bold classes; the text reader uses `TextOutline`, which also takes Google's
+"●", "○" and "■" bullets. Nothing is saved in Drive or on the phone. If no form can be read, the
+message lists what Drive offered and what failed, and says to download the doc as .docx instead.
 
 ---
 
