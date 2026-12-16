@@ -139,13 +139,14 @@ class BackupRepository(
 
     /**
      * A Google Doc, through one of the forms Drive will export it as (§2.96): a Word document if
-     * offered, else a web page or plain text. If none can be read, the message says what Drive
+     * offered, else a web page or plain text, else (from Android 15) a PDF. If none can be read, the message says what Drive
      * offered and what went wrong, so the cause can be found.
      */
     private fun readGoogleDoc(uri: Uri): WordOutline.Result {
         val r = context.contentResolver
         val offered = runCatching { r.getStreamTypes(uri, "*/*")?.toList() }.getOrNull().orEmpty()
-        val wanted = listOf(DOCX_MIME, GoogleDocExport.HTML, GoogleDocExport.ZIP, GoogleDocExport.TEXT)
+        val wanted = listOf(DOCX_MIME, GoogleDocExport.HTML, GoogleDocExport.ZIP, GoogleDocExport.TEXT) +
+            listOfNotNull(GoogleDocExport.PDF.takeIf { GoogleDocExport.readsPdf })
         // Drive may answer only for the exact type, so with nothing listed every one is tried.
         val tries = if (offered.isEmpty()) wanted else wanted.filter { w -> offered.any { it.substringBefore(';').equals(w, true) } }
         val problems = mutableListOf<String>()
@@ -161,13 +162,16 @@ class BackupRepository(
                 problems += "$mime: ${e.message}"
             } catch (e: Exception) {
                 problems += "$mime: ${e.javaClass.simpleName}${e.message?.let { m -> " $m" }.orEmpty()}"
+            } catch (e: LinkageError) {
+                // A phone whose PDF reader is missing a part.
+                problems += "$mime: ${e.javaClass.simpleName}${e.message?.let { m -> " $m" }.orEmpty()}"
             }
         }
         throw ImportException(
             "Google Drive wouldn't hand over this Google Doc in a form that could be read. " +
                 "Drive offers: ${offered.joinToString().ifEmpty { "nothing" }}. " +
                 (if (problems.isEmpty()) "" else "Tried: ${problems.joinToString("; ")}. ") +
-                "In Google Docs, File › Download › Microsoft Word (.docx) gives a file that can be imported. Nothing was imported.",
+                "Instead, in the Google Docs app use ⋮ › Share & export › Send a copy › Word (.docx), and choose Manage Everything. Nothing was imported.",
         )
     }
 

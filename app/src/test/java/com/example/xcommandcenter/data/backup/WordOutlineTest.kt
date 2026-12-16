@@ -259,7 +259,36 @@ class WordOutlineTest {
     fun whenNothingCanBeReadTheMessageSaysWhatDriveOffered() {
         FakeDrive.exports = mapOf("application/pdf" to ByteArray(1))
         val e = runCatching { fromDrive() }.exceptionOrNull()
-        assertTrue(e is ImportException)
-        assertTrue(e!!.message!!.contains("application/pdf"))
+        assertTrue(e.toString(), e is ImportException && e.message!!.contains("application/pdf"))
+    }
+
+    // A Google Doc as Drive's PDF: indentation from where lines start, headings from their size, wrapped lines joined.
+    @Test
+    fun aPdfsLinesBecomeAnOutline() {
+        fun l(text: String, left: Float, height: Float = 11f) = GoogleDocExport.PdfLine(text, left, height)
+        val paras = GoogleDocExport.pdf(
+            listOf(
+                l("Trip plans", 72f, 26f),
+                l("Getting there", 72f, 20f),
+                l("●Train: cheaper and slow, though it takes", 90f),
+                l("most of a day", 108f),
+                l("○ Book early", 126f),
+                l("● Fly", 90f),
+                l("Only if it", 72f),
+                l("is cheap.", 72f),
+                l("Staying", 72f, 16f),
+                l("1. Hotel", 90f),
+            ),
+        )
+        val result = WordOutline.outline(paras, null, 0L)
+        assertEquals("Trip plans", result.title)
+        val ideas = result.network.ideas
+        val byId = ideas.associateBy { it.id }
+        assertEquals(
+            mapOf("Getting there" to null, "Train" to "Getting there", "Book early" to "Train", "Fly" to "Getting there", "Staying" to "Getting there", "Hotel" to "Staying"),
+            ideas.associate { it.title to it.parentId?.let { p -> byId[p]?.title } },
+        )
+        assertEquals("cheaper and slow, though it takes most of a day", ideas.first { it.title == "Train" }.body)
+        assertEquals("Only if it is cheap.", ideas.first { it.title == "Fly" }.body)
     }
 }

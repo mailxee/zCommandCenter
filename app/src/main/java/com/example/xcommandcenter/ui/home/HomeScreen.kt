@@ -126,6 +126,9 @@ fun HomeScreen(
     onMap: (ItemRef?) -> Unit = {},
     /** Opens a revision set (0 for every set's review), in Recall when [recall], else to read. */
     onRevise: (setId: Long, recall: Boolean) -> Unit = { _, _ -> },
+    /** A Word outline shared to the app (§2.96): its ideas are previewed for import; [onSharedOutlineTaken] consumes it. */
+    sharedOutline: android.net.Uri? = null,
+    onSharedOutlineTaken: () -> Unit = {},
     viewModel: HomeViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
     val order by viewModel.shownTabs.collectAsStateWithLifecycle()
@@ -212,6 +215,12 @@ fun HomeScreen(
     // Some file pickers label .xlsx files as generic binary data, so accept that too.
     val importIdeas = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { viewModel.previewIdeas(it, word = false) }
+    }
+    LaunchedEffect(sharedOutline) {
+        if (sharedOutline != null) {
+            viewModel.previewIdeas(sharedOutline, word = true)
+            onSharedOutlineTaken()
+        }
     }
     val importOutline = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { viewModel.previewIdeas(it, word = true) }

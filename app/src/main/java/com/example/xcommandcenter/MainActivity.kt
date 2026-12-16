@@ -3,6 +3,7 @@ package com.example.xcommandcenter
 import android.Manifest
 import android.content.Intent
 import android.os.Build
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -32,6 +33,9 @@ class MainActivity : ComponentActivity() {
     /** Set when launched from a reminder notification; the nav host opens that task or habit. */
     private var openItem by mutableStateOf<ItemRef?>(null)
 
+    /** A Word outline shared or opened here (§2.96); the home screen previews its ideas. */
+    private var sharedOutline by mutableStateOf<Uri?>(null)
+
     /** Set when launched from a backup notification; the nav host opens Settings. */
     private var openSettings by mutableStateOf(false)
 
@@ -49,6 +53,8 @@ class MainActivity : ComponentActivity() {
         // Link mode lasts until the app is closed: a fresh start is back in normal mode, a rotation is not.
         if (savedInstanceState == null) (application as XCommandCenterApp).container.linkRepository.exitLinkMode()
         readIntent(intent)
+        // A rotation re-delivers the intent that started the activity: only a fresh start takes its file.
+        if (savedInstanceState == null) readShared(intent)
         setContent {
             val styles by (application as XCommandCenterApp).container.itemStyleRepository.styles
                 .collectAsStateWithLifecycle(initialValue = ItemStyles())
@@ -62,6 +68,7 @@ class MainActivity : ComponentActivity() {
                     AppNavHost(
                         openItem = openItem, onItemOpened = { openItem = null },
                         openSettings = openSettings, onSettingsOpened = { openSettings = false },
+                        sharedOutline = sharedOutline, onSharedOutlineTaken = { sharedOutline = null },
                     )
                 }
             }
@@ -70,7 +77,22 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         readIntent(intent)
+        readShared(intent)
+    }
+
+    private fun readShared(intent: Intent) {
+        sharedOutline = when (intent.action) {
+            Intent.ACTION_SEND -> if (Build.VERSION.SDK_INT >= 33) {
+                intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableExtra(Intent.EXTRA_STREAM)
+            }
+            Intent.ACTION_VIEW -> intent.data
+            else -> null
+        } ?: return
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

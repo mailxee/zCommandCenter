@@ -31,6 +31,7 @@ import com.example.xcommandcenter.ui.task.TaskDetailScreen
 /**
  * @param openItem an item to open, e.g. from a tapped reminder; [onItemOpened] consumes it.
  * @param openSettings true to open Settings, e.g. from a failed backup's notification; [onSettingsOpened] consumes it.
+ * @param sharedOutline a Word outline shared to the app, previewed on the home screen; [onSharedOutlineTaken] consumes it.
  */
 @Composable
 fun AppNavHost(
@@ -38,6 +39,8 @@ fun AppNavHost(
     onItemOpened: () -> Unit,
     openSettings: Boolean = false,
     onSettingsOpened: () -> Unit = {},
+    sharedOutline: android.net.Uri? = null,
+    onSharedOutlineTaken: () -> Unit = {},
     navController: NavHostController = rememberNavController(),
 ) {
     val open: (ItemRef) -> Unit = { navController.navigate(Routes.item(it)) }
@@ -57,6 +60,10 @@ fun AppNavHost(
         }
     }
 
+    LaunchedEffect(sharedOutline) {
+        if (sharedOutline != null) navController.popBackStack(Routes.HOME, inclusive = false)
+    }
+
     NavHost(navController = navController, startDestination = Routes.HOME) {
         composable(Routes.HOME) {
             HomeScreen(
@@ -66,6 +73,8 @@ fun AppNavHost(
                 onSettings = { navController.navigate(Routes.SETTINGS) },
                 onMap = { root -> navController.navigate(Routes.map(root)) },
                 onRevise = { setId, recall -> navController.navigate(Routes.revise(setId, if (recall) "RECALL" else "READ")) },
+                sharedOutline = sharedOutline,
+                onSharedOutlineTaken = onSharedOutlineTaken,
             )
         }
         composable(

@@ -1885,7 +1885,21 @@ a Word document (read by `WordOutline`), else a web page, plain or zipped, else 
 ideas the same way). The web-page reader knows Google's flat lists, whose level is in the class
 (`lst-kix_…-1`), and its bold classes; the text reader uses `TextOutline`, which also takes Google's
 "●", "○" and "■" bullets. Nothing is saved in Drive or on the phone. If no form can be read, the
-message lists what Drive offered and what failed, and says to download the doc as .docx instead.
+message lists what Drive offered and what failed.
+
+In practice Drive offers a Google Doc only as a PDF, so there are two more ways in:
+
+- **Sharing.** `MainActivity` takes a Word document sent to it (`ACTION_SEND`) or opened with it
+  (`ACTION_VIEW`), as the Google Docs app's ⋮ › Share & export › Send a copy › Word does. The file
+  goes through `AppNavHost` to `HomeScreen`, which previews its ideas as if it had been picked. Only
+  a fresh start takes the starting intent's file, so a rotation doesn't import it again.
+- **PDF (Android 15 and later).** `GoogleDocExport` copies Drive's PDF to a file and reads its text
+  with Android's own `PdfRenderer` (`getTextContents`). Where a page's text has no box per line,
+  each line is found with `searchText` for where it starts and how tall it is. Indentation, at 6
+  points to a space, makes the lines nested points; a line clearly taller than most is a heading,
+  the tallest sizes the higher levels, and a first line alone in the tallest size is the title.
+  Consecutive plain lines are one wrapped paragraph. Bold is lost. If no points are found, the
+  message quotes the PDF's first lines and suggests sharing instead.
 
 ---
 
