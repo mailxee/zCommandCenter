@@ -31,4 +31,6 @@ data class IdeaEntity(
     /** Position among its siblings, lowest first. Set by reordering. */
     @ColumnInfo(defaultValue = "0") val sortOrder: Int = 0,
     @ColumnInfo(defaultValue = "MEDIUM") val priority: Priority = Priority.MEDIUM,
+    /** When it was starred, to be found at the top of the Revise tab (§2.97); null when not starred. */
+    val starredAt: Long? = null,
 )

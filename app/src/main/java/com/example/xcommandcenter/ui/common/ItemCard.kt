@@ -224,7 +224,7 @@ fun ideaCardText(idea: IdeaEntity, parent: IdeaEntity? = null, hidden: String? =
     lines = listOfNotNull(idea.body.ifBlank { null }),
     emphasis = critical(idea.priority),
     priority = idea.priority,
-    meta = listOfNotNull(idea.kind.label, parent?.let { "under ${it.title}" }, if (listCount > 0) "List of ${listCount.items()}" else null, hidden),
+    meta = listOfNotNull("★ Starred".takeIf { idea.starredAt != null }, idea.kind.label, parent?.let { "under ${it.title}" }, if (listCount > 0) "List of ${listCount.items()}" else null, hidden),
     kind = idea.kind,
 )
 

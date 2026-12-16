@@ -32,6 +32,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -120,6 +121,16 @@ fun IdeaDetailScreen(
         },
         deleteMore = viewModel.belowCount().takeIf { it > 0 }?.let { below ->
             (if (below == 1) "Move it and the idea under it" else "Move it and the $below under it") to viewModel::deleteWithBelow
+        },
+        actions = {
+            if (id != 0L) {
+                IconButton(onClick = viewModel::toggleStar) {
+                    Icon(
+                        painterResource(if (viewModel.starred) R.drawable.ic_star else R.drawable.ic_star_outline),
+                        contentDescription = if (viewModel.starred) "Unstar" else "Star",
+                    )
+                }
+            }
         },
         menu = if (id == 0L) null else { close ->
             DropdownMenuItem(

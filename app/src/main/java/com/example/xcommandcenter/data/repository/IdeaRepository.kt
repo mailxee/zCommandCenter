@@ -30,6 +30,12 @@ class IdeaRepository(
 
     suspend fun get(id: Long): IdeaEntity? = dao.get(id)
 
+    /** The starred ideas, the latest starred first (§2.97). */
+    fun observeStarred(): Flow<List<IdeaEntity>> = dao.observeStarred()
+
+    /** Stars the idea, or takes its star off. A plain bookmark: nothing else changes. */
+    suspend fun setStarred(id: Long, starred: Boolean) = dao.setStarred(id, if (starred) System.currentTimeMillis() else null)
+
     suspend fun listItems(ideaId: Long): List<IdeaListItemEntity> = dao.listItems(ideaId)
 
     /** List item texts per idea id, for the search. */

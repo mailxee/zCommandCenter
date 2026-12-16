@@ -126,6 +126,8 @@ fun HomeScreen(
     onMap: (ItemRef?) -> Unit = {},
     /** Opens a revision set (0 for every set's review), in Recall when [recall], else to read. */
     onRevise: (setId: Long, recall: Boolean) -> Unit = { _, _ -> },
+    /** Reads a starred idea on its own (§2.97). */
+    onReadIdea: (ideaId: Long) -> Unit = {},
     /** A Word outline shared to the app (§2.96): its ideas are previewed for import; [onSharedOutlineTaken] consumes it. */
     sharedOutline: android.net.Uri? = null,
     onSharedOutlineTaken: () -> Unit = {},
@@ -386,7 +388,7 @@ fun HomeScreen(
                     label = "tab",
                 ) { tab ->
                     when (tab) {
-                        null -> ReviseTab(viewModel, onRevise)
+                        null -> ReviseTab(viewModel, onRevise, onReadIdea)
                         ItemType.TASK -> TasksTab(viewModel, open, showFilters)
                         ItemType.HABIT -> HabitsTab(viewModel, open, showFilters)
                         ItemType.PLAN -> PlansTab(viewModel, open, showFilters)

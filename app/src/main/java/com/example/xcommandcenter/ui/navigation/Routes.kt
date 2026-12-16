@@ -13,9 +13,13 @@ object Routes {
     /** Revising (§2.86): set [ARG_SET] (0 for every set's review) in mode [ARG_MODE] (READ, RECALL or BOOK). */
     const val ARG_SET = "set"
     const val ARG_MODE = "mode"
-    const val REVISE = "revise?$ARG_SET={$ARG_SET}&$ARG_MODE={$ARG_MODE}"
+    /** A starred idea to read on its own instead of a set (§2.97); 0 for none. */
+    const val ARG_IDEA = "idea"
+    const val REVISE = "revise?$ARG_SET={$ARG_SET}&$ARG_MODE={$ARG_MODE}&$ARG_IDEA={$ARG_IDEA}"
 
     fun revise(setId: Long, mode: String): String = "revise?$ARG_SET=$setId&$ARG_MODE=$mode"
+
+    fun readIdea(ideaId: Long): String = "revise?$ARG_IDEA=$ideaId"
 
     /** The map of links and Tidy links; [ARG_ROOT] is an item as "TYPE:id", empty for every network. */
     const val ARG_ROOT = "root"

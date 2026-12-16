@@ -49,6 +49,9 @@ class RevisionViewModel(
     /** 0 for the review of every set. */
     val setId: Long = handle.get<Long>(Routes.ARG_SET) ?: 0L
 
+    /** A starred idea read on its own (§2.97), not a set; 0 when reading sets. */
+    val ideaId: Long = handle.get<Long>(Routes.ARG_IDEA) ?: 0L
+
     var mode by mutableStateOf(handle.get<String>(Routes.ARG_MODE)?.let { m -> Mode.entries.firstOrNull { it.name == m } } ?: Mode.READ)
         private set
     var loading by mutableStateOf(true)
@@ -99,8 +102,12 @@ class RevisionViewModel(
 
     init {
         viewModelScope.launch {
-            val ids = if (setId == 0L) repo.setIds() else listOf(setId)
-            trees = ids.mapNotNull { repo.tree(it) }
+            trees = if (ideaId != 0L) {
+                listOfNotNull(repo.ideaTree(ideaId))
+            } else {
+                val ids = if (setId == 0L) repo.setIds() else listOf(setId)
+                ids.mapNotNull { repo.tree(it) }
+            }
             trees.firstOrNull()?.let { tree = it; key = it.root }
             if (mode == Mode.RECALL) loadQueue()
             loading = false

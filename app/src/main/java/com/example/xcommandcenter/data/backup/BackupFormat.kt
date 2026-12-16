@@ -203,11 +203,11 @@ object BackupFormat {
             ),
             ItemType.IDEA to Sheet(
                 ItemType.IDEA.tabLabel,
-                listOf(listOf("ID", "Idea", "Kind", "Explanation", "Parent ID", "Created", "Order", "Priority")) +
+                listOf(listOf("ID", "Idea", "Kind", "Explanation", "Parent ID", "Created", "Order", "Priority", "Starred")) +
                     data.ideas.map {
                         listOf(
                             it.id.toString(), it.title, it.kind.label, it.body, it.parentId?.toString().orEmpty(), time(it.createdAt),
-                            it.sortOrder.toString(), it.priority.label,
+                            it.sortOrder.toString(), it.priority.label, time(it.starredAt),
                         )
                     },
             ),
@@ -516,6 +516,7 @@ object BackupFormat {
                 id = r.id(), title = r.required("Idea"), body = r.text("Explanation"),
                 kind = r.enum("Kind", IdeaKind.entries) { it.label } ?: IdeaKind.IDEA, parentId = r.long("Parent ID"),
                 createdAt = r.dateTime("Created") ?: now, sortOrder = r.order(), priority = r.priority(),
+                starredAt = r.dateTime("Starred"),
             )
         }.orEmpty().withIds(ItemType.IDEA.tabLabel) { i, id -> i.copy(id = id) }.let { all ->
             parentsFirst(all, { it.id }, { it.parentId }) { it.copy(parentId = null) }

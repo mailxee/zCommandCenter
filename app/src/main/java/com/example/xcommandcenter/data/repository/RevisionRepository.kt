@@ -179,8 +179,12 @@ class RevisionRepository(
     }
 
     /** Set [setId] as a tree, for reading; null if it or its item is gone. */
-    suspend fun tree(setId: Long): Tree? {
-        val set = dao.set(setId) ?: return null
+    suspend fun tree(setId: Long): Tree? = dao.set(setId)?.let { treeOf(it) }
+
+    /** One idea on its own to read, as a starred idea is (§2.97); not a set, so it has id 0. */
+    suspend fun ideaTree(ideaId: Long): Tree? = treeOf(RevisionSetEntity(type = ItemType.IDEA, itemId = ideaId, includeBelow = false))
+
+    private suspend fun treeOf(set: RevisionSetEntity): Tree? {
         val nodes = LinkedHashMap<String, Node>()
         when (set.type) {
             ItemType.IDEA -> {

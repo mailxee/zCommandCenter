@@ -65,12 +65,13 @@ fun reviseAccent() = tabAccent(ItemType.IDEA)
  * revised and what is due. A set opens to be read; pressing and holding one offers more.
  */
 @Composable
-fun ReviseTab(viewModel: HomeViewModel, onRevise: (setId: Long, recall: Boolean) -> Unit) {
+fun ReviseTab(viewModel: HomeViewModel, onRevise: (setId: Long, recall: Boolean) -> Unit, onReadIdea: (Long) -> Unit = {}) {
     val sets by viewModel.revisionSets.collectAsStateWithLifecycle()
     val today by viewModel.revisionToday.collectAsStateWithLifecycle()
+    val starred by viewModel.starredIdeas.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { viewModel.syncRevision() }
 
-    if (sets.isEmpty()) {
+    if (sets.isEmpty() && starred.isEmpty()) {
         Column(
             Modifier.fillMaxSize().padding(32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -90,7 +91,14 @@ fun ReviseTab(viewModel: HomeViewModel, onRevise: (setId: Long, recall: Boolean)
     }
 
     LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        today?.let { t -> item(key = "today") { TodayCard(t) { onRevise(0L, true) } } }
+        if (starred.isNotEmpty()) {
+            item(key = "starredLabel") { GroupLabel("STARRED · ${starred.size}", top = 0.dp) }
+            items(starred, key = { "star${it.id}" }) { idea ->
+                StarredCard(idea, onRead = { onReadIdea(idea.id) }, onUnstar = { viewModel.setStarred(idea.id, false) })
+            }
+        }
+        if (sets.isEmpty()) return@LazyColumn
+        today?.let { t -> item(key = "today") { Box(Modifier.padding(top = if (starred.isEmpty()) 0.dp else 12.dp)) { TodayCard(t) { onRevise(0L, true) } } } }
         item(key = "label") {
             Text(
                 "SETS · ${sets.size}",
@@ -106,6 +114,52 @@ fun ReviseTab(viewModel: HomeViewModel, onRevise: (setId: Long, recall: Boolean)
                 onRecall = { onRevise(s.set.id, true) },
                 onRemove = { viewModel.revisionToggle.remove(ItemRef(s.set.type, s.set.itemId)) },
             )
+        }
+    }
+}
+
+@Composable
+private fun GroupLabel(text: String, top: androidx.compose.ui.unit.Dp = 8.dp) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 4.dp, top = top),
+    )
+}
+
+/** A starred idea (§2.97): tapping reads it on its own; pressing and holding offers Unstar. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun StarredCard(idea: com.example.xcommandcenter.data.entity.IdeaEntity, onRead: () -> Unit, onUnstar: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    val accent = kindColor(idea.kind)
+    Box {
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).combinedClickable(onClick = onRead, onLongClick = { menu = true }),
+        ) {
+            Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Icon(painterResource(kindIcon(idea.kind)), contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(idea.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (idea.body.isNotBlank()) {
+                        Text(
+                            idea.body,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                Icon(painterResource(R.drawable.ic_star), contentDescription = "Starred", tint = accent, modifier = Modifier.size(18.dp))
+            }
+        }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(text = { Text("Read") }, onClick = { menu = false; onRead() })
+            DropdownMenuItem(text = { Text("Unstar") }, onClick = { menu = false; onUnstar() })
         }
     }
 }

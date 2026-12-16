@@ -125,7 +125,11 @@ fun RevisionScreen(
                 TopAppBar(
                     title = {
                         Text(
-                            if (viewModel.setId == 0L && viewModel.mode == Mode.RECALL) viewModel.title else "${viewModel.mode.label} · ${viewModel.title}",
+                            when {
+                                viewModel.ideaId != 0L -> "Starred · ${viewModel.title}"
+                                viewModel.setId == 0L && viewModel.mode == Mode.RECALL -> viewModel.title
+                                else -> "${viewModel.mode.label} · ${viewModel.title}"
+                            },
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -135,7 +139,7 @@ fun RevisionScreen(
                         if (viewModel.mode != Mode.BOOK && tree != null) {
                             IconButton(onClick = { scope.launch { drawer.open() } }) { Icon(painterResource(R.drawable.ic_outline_tree), contentDescription = "Outline") }
                         }
-                        ModeMenu(viewModel)
+                        if (viewModel.ideaId == 0L) ModeMenu(viewModel)
                     },
                 )
             },
@@ -144,6 +148,7 @@ fun RevisionScreen(
             Box(Modifier.fillMaxSize().padding(padding)) {
                 when {
                     viewModel.loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                    tree == null && viewModel.ideaId != 0L -> Empty("This idea is gone. It may be in the recycle bin.")
                     tree == null && viewModel.mode != Mode.RECALL -> Empty("This set's idea or note is gone. It may be in the recycle bin.")
                     viewModel.mode == Mode.BOOK && tree != null -> BookView(tree, viewModel)
                     viewModel.mode == Mode.RECALL && viewModel.position >= viewModel.queue.size -> ReviewDone(viewModel, onBack)

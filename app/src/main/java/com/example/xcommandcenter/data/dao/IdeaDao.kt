@@ -29,6 +29,14 @@ interface IdeaDao : ItemCleanup {
     @Query("SELECT COALESCE(MIN(sortOrder) - 1, 0) FROM ideas")
     suspend fun newSortOrder(): Int
 
+    /** Stars the idea at [at], or takes its star off with null (§2.97). */
+    @Query("UPDATE ideas SET starredAt = :at WHERE id = :id")
+    suspend fun setStarred(id: Long, at: Long?)
+
+    /** The starred ideas, the latest starred first. */
+    @Query("SELECT * FROM ideas WHERE starredAt IS NOT NULL ORDER BY starredAt DESC")
+    fun observeStarred(): Flow<List<IdeaEntity>>
+
     @Query("UPDATE ideas SET sortOrder = :sortOrder WHERE id = :id")
     suspend fun setSortOrder(id: Long, sortOrder: Int)
 
@@ -57,7 +65,8 @@ interface IdeaDao : ItemCleanup {
             // A new idea goes first, unless it comes with its place (the points of a note, in order).
             insert(idea.copy(id = 0, sortOrder = if (keepOrder) idea.sortOrder else newSortOrder()))
         } else {
-            update(idea.copy(sortOrder = stored.sortOrder))
+            // The star is set on its own (setStarred), so an edit made before starring doesn't undo it.
+            update(idea.copy(sortOrder = stored.sortOrder, starredAt = stored.starredAt))
             idea.id
         }
     }

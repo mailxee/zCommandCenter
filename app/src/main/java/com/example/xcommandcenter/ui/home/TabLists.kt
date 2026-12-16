@@ -644,7 +644,8 @@ fun IdeasTab(viewModel: HomeViewModel, onOpen: (ItemRef) -> Unit, controls: Bool
                         tags = tagFilter.tagsOf(ref),
                         onLongClick = { viewModel.showNetwork(ref) },
                         actions = (if (row.childCount > 0) foldActions(viewModel, ItemType.IDEA, idea.id) else emptyList()) +
-                            revisionAction(viewModel, revising, ref, idea.title),
+                            revisionAction(viewModel, revising, ref, idea.title) +
+                            CardAction(if (idea.starredAt != null) "Unstar" else "Star") { viewModel.setStarred(idea.id, idea.starredAt == null) },
                         reminder = viewModel.reminderOf(ref),
                         onClick = { onOpen(ref) },
                         shape = shape,

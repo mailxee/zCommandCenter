@@ -404,6 +404,14 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     val revisionToggle = RevisionToggle(container.revisionRepository, viewModelScope)
     val revisionSets: StateFlow<List<RevisionRepository.SetSummary>> = container.revisionRepository.observeSets()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    /** The starred ideas, at the top of the Revise tab (§2.97). */
+    val starredIdeas: StateFlow<List<IdeaEntity>> = container.ideaRepository.observeStarred()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun setStarred(id: Long, starred: Boolean) {
+        viewModelScope.launch { container.ideaRepository.setStarred(id, starred) }
+    }
+
     val revisionToday: StateFlow<RevisionRepository.Today?> = container.revisionRepository.observeToday()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val newPerDay: StateFlow<Int> = container.revisionRepository.newPerDay

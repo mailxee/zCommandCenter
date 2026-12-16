@@ -1903,6 +1903,20 @@ In practice Drive offers a Google Doc only as a PDF, so there are two more ways 
   Consecutive plain lines are one wrapped paragraph. Bold is lost. If no points are found, the
   message quotes the PDF's first lines and suggests sharing instead.
 
+### 2.97 Starred ideas
+
+An idea can be starred, as a plain bookmark: from the star in its page's title bar (it changes at
+once, not with Save) or from Star / Unstar in its card's long-press menu. A starred idea's card says
+"★ Starred". `ideas.starredAt` (version 20) is when it was starred, null when not; `IdeaDao.save`
+keeps the stored value, so saving a page opened before the star doesn't take it off. It is the
+Ideas sheet's "Starred" column in the backup.
+
+The Revise tab shows a **Starred** group at the top, latest starred first, above today's card and
+the sets (and on its own when there are no sets). Starring doesn't add an idea to revision or give
+it a card. Tapping one reads it on its own in `RevisionScreen` (`revise?idea=`): the idea alone,
+without the ideas under it, built by `RevisionRepository.ideaTree` as a set that is never stored.
+There is no Recall or Book for it. Pressing and holding offers Read and Unstar.
+
 ---
 
 ## 3. Walkthrough: marking a habit done from the Habits tab

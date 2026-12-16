@@ -43,6 +43,10 @@ class IdeaDetailViewModel(
     )
         private set
 
+    /** Whether the idea is starred (§2.97). Changed at once, not with Save: a bookmark, not an edit. */
+    var starred by mutableStateOf(false)
+        private set
+
     /** The idea's list, edited here and saved with the idea. */
     var list by mutableStateOf<List<ListLine>>(emptyList())
         private set
@@ -58,6 +62,7 @@ class IdeaDetailViewModel(
         if (id != 0L) {
             viewModelScope.launch {
                 idea = repository.get(id) ?: return@launch onMissing()
+                starred = idea.starredAt != null
                 list = repository.listItems(id).map { lines.line(it.text) }
                 markClean()
             }
@@ -71,6 +76,13 @@ class IdeaDetailViewModel(
 
     fun update(transform: (IdeaEntity) -> IdeaEntity) {
         idea = transform(idea)
+    }
+
+    fun toggleStar() {
+        val id = itemId.value.takeIf { it != 0L } ?: return
+        starred = !starred
+        val now = starred
+        viewModelScope.launch { repository.setStarred(id, now) }
     }
 
     fun addListItem(text: String) {

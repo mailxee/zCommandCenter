@@ -53,6 +53,8 @@ fun DetailScaffold(
     deleteMore: Pair<String, () -> Unit>? = null,
     /** Extra actions in a ⋮ menu in the title bar, each given a way to close the menu; none without. */
     menu: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null,
+    /** Buttons in the title bar before the ⋮ menu, such as an idea's star. */
+    actions: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val snackbar = remember { SnackbarHostState() }
@@ -81,6 +83,7 @@ fun DetailScaffold(
                     }
                 },
                 actions = {
+                    actions()
                     if (menu != null) {
                         var open by remember { mutableStateOf(false) }
                         Box {

@@ -60,6 +60,17 @@ class MigrationTest {
     }
 
     @Test
+    fun ideasAreNotStarredAfterUpgradingTo20() {
+        createDatabase(DB, 19).use { db ->
+            db.execSQL("INSERT INTO ideas (id, title, body, kind, createdAt, sortOrder, priority) VALUES (1, 'Big idea', '', 'IDEA', 0, 0, 'MEDIUM')")
+        }
+        upgrade(DB).let { db ->
+            assertEquals("Big idea", db.text("SELECT title FROM ideas WHERE id = 1"))
+            assertEquals(null, db.text("SELECT starredAt FROM ideas WHERE id = 1"))
+        }
+    }
+
+    @Test
     fun habitsDontRecordTimeAndTasksHaveNoChangeTimeAfterUpgradingTo19() {
         createDatabase(DB, 18).use { db ->
             db.execSQL("INSERT INTO tasks (id, title, description, priority, completed, createdAt) VALUES (1, 'Call', '', 'HIGH', 0, 0)")
@@ -185,7 +196,7 @@ class MigrationTest {
     private fun SupportSQLiteDatabase.text(sql: String): String? = query(sql).use { c -> if (c.moveToFirst()) c.getString(0) else null }
 
     private companion object {
-        const val LATEST = 19
+        const val LATEST = 20
         const val DB = "migration-test"
     }
 }
