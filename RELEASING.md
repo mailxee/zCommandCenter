@@ -44,7 +44,7 @@ request.
    VERSION_CODE=12 bash gradlew bundleRelease
    ```
 
-4. Upload `app/build/outputs/bundle/release/ManageEverything-1.<version>-release.aab` in the Play Console.
+4. Upload `app/build/outputs/bundle/release/zCommand-1.<version>-release.aab` in the Play Console.
 
 Use **Play App Signing** (the default for new apps): Google keeps the key that signs what users
 install, and this upload key only proves uploads come from you. If the upload key is ever lost
