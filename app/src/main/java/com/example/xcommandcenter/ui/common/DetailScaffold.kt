@@ -165,3 +165,6 @@ const val XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheet
 
 /** The type of a Word document (.docx), for picking an outline to import. */
 const val DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+/** A Google Doc as Drive offers it to the file picker; read by asking Drive for it as [DOCX_MIME]. */
+const val GOOGLE_DOC_MIME = "application/vnd.google-apps.document"

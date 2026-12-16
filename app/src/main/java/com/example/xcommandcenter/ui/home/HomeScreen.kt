@@ -9,6 +9,7 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import com.example.xcommandcenter.ui.idea.IdeaImportPreviewDialog
 import com.example.xcommandcenter.ui.common.DOCX_MIME
+import com.example.xcommandcenter.ui.common.GOOGLE_DOC_MIME
 import com.example.xcommandcenter.ui.common.XLSX_MIME
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.SnackbarHostState
@@ -296,8 +297,9 @@ fun HomeScreen(
                                     onClick = { menu = false; importIdeas.launch(arrayOf(XLSX_MIME, "application/octet-stream")) },
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Import a Word outline…") },
-                                    onClick = { menu = false; importOutline.launch(arrayOf(DOCX_MIME, "application/octet-stream")) },
+                                    text = { Text("Import an outline from Word or Google Docs…") },
+                                    // A Google Doc (in Drive) comes as a Word document (§2.96).
+                                    onClick = { menu = false; importOutline.launch(arrayOf(DOCX_MIME, GOOGLE_DOC_MIME, "application/octet-stream")) },
                                 )
                                 }
                             }

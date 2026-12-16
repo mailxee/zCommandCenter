@@ -1873,6 +1873,16 @@ only (the ideas under it move up a level, as before), or it and all the ideas be
 (`IdeaRepository.deleteWithBelow`), kept as one recycle bin entry named after it, so they come back
 together, still under it. `DetailScaffold`'s `deleteMore` adds the second choice to the dialog.
 
+### 2.96 Importing an outline from Google Docs
+
+The Ideas tab's outline import takes a Google Doc as well as a Word document, without the app
+needing internet access. The file picker is offered `application/vnd.google-apps.document` too, so
+Google Docs show in Drive. A Google Doc is a "virtual" file there: it has no bytes of its own, but
+Drive's document provider exports it on request, so `BackupRepository.openWord` asks for it as a Word
+document (`openTypedAssetFileDescriptor` with the .docx type) and reads that with `WordOutline` as
+before. Nothing is saved in Drive or on the phone. If Drive won't export it, the message says to
+download it as .docx from Google Docs and import that.
+
 ---
 
 ## 3. Walkthrough: marking a habit done from the Habits tab

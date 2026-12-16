@@ -183,4 +183,37 @@ class WordOutlineTest {
         assertEquals(listOf("One", "Three"), copies.filter { it.parentId == root.id }.sortedBy { it.sortOrder }.map { it.title })
         assertEquals(copies.named("One").id, copies.named("Two").parentId)
     }
+
+    /** Drive's side, as far as the import sees it: a Google Doc with no bytes of its own, offered as a Word export. */
+    class FakeDrive : android.content.ContentProvider() {
+        override fun onCreate() = true
+        override fun getType(uri: android.net.Uri) = com.example.xcommandcenter.ui.common.GOOGLE_DOC_MIME
+        override fun getStreamTypes(uri: android.net.Uri, filter: String) =
+            arrayOf(com.example.xcommandcenter.ui.common.DOCX_MIME).filter { android.content.ClipDescription.compareMimeTypes(it, filter) }.toTypedArray()
+        override fun openTypedAssetFile(uri: android.net.Uri, filter: String, opts: android.os.Bundle?): android.content.res.AssetFileDescriptor {
+            require(filter == com.example.xcommandcenter.ui.common.DOCX_MIME)
+            val f = java.io.File.createTempFile("doc", ".docx").apply { writeBytes(bytes) }
+            return android.content.res.AssetFileDescriptor(android.os.ParcelFileDescriptor.open(f, android.os.ParcelFileDescriptor.MODE_READ_ONLY), 0, f.length())
+        }
+        override fun openFile(uri: android.net.Uri, mode: String): android.os.ParcelFileDescriptor = throw java.io.FileNotFoundException("virtual")
+        override fun query(uri: android.net.Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?) =
+            android.database.MatrixCursor(arrayOf(android.provider.OpenableColumns.DISPLAY_NAME)).apply { addRow(arrayOf("Plan v1.2")) }
+        override fun insert(uri: android.net.Uri, values: android.content.ContentValues?) = null
+        override fun update(uri: android.net.Uri, values: android.content.ContentValues?, s: String?, a: Array<out String>?) = 0
+        override fun delete(uri: android.net.Uri, s: String?, a: Array<out String>?) = 0
+
+        companion object {
+            var bytes = ByteArray(0)
+        }
+    }
+
+    @Test
+    fun aGoogleDocComesAsItsWordExport() = kotlinx.coroutines.runBlocking {
+        FakeDrive.bytes = docx(point(0, r("First", true), r(" — one.")), point(1, r("Under it")), withStyles = false)
+        org.robolectric.Robolectric.setupContentProvider(FakeDrive::class.java, "fake.drive")
+        val c = (androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>() as com.example.xcommandcenter.XCommandCenterApp).container
+        val preview = c.backupRepository.previewIdeas(android.net.Uri.parse("content://fake.drive/doc/1"), word = true)
+        assertEquals("Plan v1.2", preview.rootTitle)
+        assertEquals(setOf("First", "Under it"), preview.network.ideas.map { it.title }.toSet())
+    }
 }

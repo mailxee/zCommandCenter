@@ -3,6 +3,8 @@ package com.example.xcommandcenter.data.backup
 import com.example.xcommandcenter.data.prefs.ModeRepository
 import android.content.Context
 import android.net.Uri
+import com.example.xcommandcenter.ui.common.DOCX_MIME
+import com.example.xcommandcenter.ui.common.GOOGLE_DOC_MIME
 import android.provider.OpenableColumns
 import com.example.xcommandcenter.data.dao.BackupDao
 import com.example.xcommandcenter.data.prefs.ItemStyleRepository
@@ -90,15 +92,23 @@ class BackupRepository(
      */
     suspend fun previewIdeas(uri: Uri, word: Boolean): IdeaImportPreview = withContext(Dispatchers.IO) {
         val fileName = displayName(uri)
-        val stem = fileName?.substringBeforeLast('.')?.trim()?.ifEmpty { null }
+        // A Google Doc's name has no extension, and may have a dot of its own ("Plan v1.2").
+        val stem = fileName?.replace(Regex("\\.(docx|xlsx)$", RegexOption.IGNORE_CASE), "")?.trim()?.ifEmpty { null }
         if (word) {
+            val google = isGoogleDoc(uri)
             val outline = try {
-                val input = context.contentResolver.openInputStream(uri) ?: error("Can't open the chosen file")
-                input.use { WordOutline.read(it) }
+                openWord(uri, google).use { WordOutline.read(it) }
             } catch (e: ImportException) {
                 throw e
             } catch (e: Exception) {
-                throw ImportException("This file couldn't be read as a Word document (.docx). Nothing was imported.")
+                throw ImportException(
+                    if (google) {
+                        "Google Drive didn't hand over this Google Doc as a Word document. In Google Docs, use File › Download › " +
+                            "Microsoft Word (.docx), then import that file. Nothing was imported."
+                    } else {
+                        "This file couldn't be read as a Word document (.docx). Nothing was imported."
+                    },
+                )
             }
             IdeaImportPreview(
                 fileName = fileName, network = outline.network, rootTitle = outline.title ?: stem ?: "Imported ideas", wrap = true,
@@ -125,6 +135,23 @@ class BackupRepository(
     }
 
     /** The name the file at [uri] is shown with, if the app that holds it says. */
+    /** A Google Doc picked from Drive: a "virtual" file with no bytes of its own, only ways to export it. */
+    private fun isGoogleDoc(uri: Uri): Boolean = runCatching {
+        val r = context.contentResolver
+        r.getType(uri) == GOOGLE_DOC_MIME ||
+            (r.getType(uri) != DOCX_MIME && r.getStreamTypes(uri, DOCX_MIME)?.isNotEmpty() == true)
+    }.getOrDefault(false)
+
+    /** The Word document at [uri]; for a Google Doc, Drive's export of it as one (§2.96). */
+    private fun openWord(uri: Uri, google: Boolean): java.io.InputStream {
+        val r = context.contentResolver
+        if (google) {
+            val fd = r.openTypedAssetFileDescriptor(uri, DOCX_MIME, null) ?: error("No Word export")
+            return fd.createInputStream()
+        }
+        return r.openInputStream(uri) ?: error("Can't open the chosen file")
+    }
+
     private fun displayName(uri: Uri): String? = runCatching {
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
             if (c.moveToFirst()) c.getString(0) else null
