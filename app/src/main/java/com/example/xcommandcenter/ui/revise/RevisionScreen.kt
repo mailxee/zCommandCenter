@@ -111,6 +111,7 @@ fun RevisionScreen(
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val cards by viewModel.cardsByRef.collectAsStateWithLifecycle()
+    val starred by viewModel.starred.collectAsStateWithLifecycle()
     val tree = viewModel.tree
 
     ModalNavigationDrawer(
@@ -138,6 +139,15 @@ fun RevisionScreen(
                     actions = {
                         if (viewModel.mode != Mode.BOOK && tree != null) {
                             IconButton(onClick = { scope.launch { drawer.open() } }) { Icon(painterResource(R.drawable.ic_outline_tree), contentDescription = "Outline") }
+                        }
+                        viewModel.starTarget?.let { id ->
+                            val on = id in starred
+                            IconButton(onClick = { viewModel.toggleStar(id) }) {
+                                Icon(
+                                    painterResource(if (on) R.drawable.ic_star else R.drawable.ic_star_outline),
+                                    contentDescription = if (on) "Unstar" else "Star",
+                                )
+                            }
                         }
                         if (viewModel.ideaId == 0L) ModeMenu(viewModel)
                     },

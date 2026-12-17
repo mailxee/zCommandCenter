@@ -34,7 +34,7 @@ object AppViewModelProvider {
         initializer { with(container()) { HomeViewModel(this) } }
         initializer { with(container()) { GlossaryViewModel(glossaryRepository, linkRepository) } }
         initializer { with(container()) { BinViewModel(recycleBin, binPrefsRepository) } }
-        initializer { with(container()) { RevisionViewModel(createSavedStateHandle(), revisionRepository, linkRepository, itemCardSource) } }
+        initializer { with(container()) { RevisionViewModel(createSavedStateHandle(), revisionRepository, linkRepository, itemCardSource, ideaRepository) } }
         initializer { with(container()) { RevisionToggleViewModel(revisionRepository) } }
         initializer { with(container()) { SettingsViewModel(tabOrderRepository, itemStyleRepository, reminderScheduler, backupRepository, tagRepository, reminderPrefsRepository, routePrefsRepository, linkRepository, modeRepository, autoBackupRepository, shareAccessRepository, mapPrefsRepository, completeBackup, archivePrefsRepository) } }
         initializer { with(container()) { MapViewModel(createSavedStateHandle(), linkRepository, mapPrefsRepository) } }

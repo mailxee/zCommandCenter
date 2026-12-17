@@ -41,8 +41,26 @@ class RevisionViewModelTest {
     }
 
     private fun model(setId: Long, mode: String) =
-        RevisionViewModel(SavedStateHandle(mapOf(Routes.ARG_SET to setId, Routes.ARG_MODE to mode)), c.revisionRepository, c.linkRepository, c.itemCardSource)
+        RevisionViewModel(SavedStateHandle(mapOf(Routes.ARG_SET to setId, Routes.ARG_MODE to mode)), c.revisionRepository, c.linkRepository, c.itemCardSource, c.ideaRepository)
             .also { vm -> settle { !vm.loading } }
+
+    @Test
+    fun theStarIsForTheIdeaShownOrInBookTheSetsIdea() {
+        val root = idea("Root")
+        val a = idea("A", root, 0)
+        val setId = runBlocking { c.revisionRepository.addSet(ItemRef(ItemType.IDEA, root)) }
+        val vm = model(setId, "READ")
+        val job = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined).launch { vm.starred.collect {} }
+        vm.down()
+        assertEquals(a, vm.starTarget)
+        vm.toggleStar(a)
+        settle { runBlocking { c.ideaRepository.get(a)!!.starredAt != null } && a in vm.starred.value }
+        vm.toggleStar(a)
+        settle { runBlocking { c.ideaRepository.get(a)!!.starredAt == null } }
+        vm.changeMode(RevisionViewModel.Mode.BOOK)
+        assertEquals(root, vm.starTarget)
+        job.cancel()
+    }
 
     @Test
     fun readingGoesUpDownAndAcross() {

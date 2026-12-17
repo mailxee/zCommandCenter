@@ -69,6 +69,7 @@ fun ReviseTab(viewModel: HomeViewModel, onRevise: (setId: Long, recall: Boolean)
     val sets by viewModel.revisionSets.collectAsStateWithLifecycle()
     val today by viewModel.revisionToday.collectAsStateWithLifecycle()
     val starred by viewModel.starredIdeas.collectAsStateWithLifecycle()
+    val starredIds = starred.map { it.id }.toSet()
     LaunchedEffect(Unit) { viewModel.syncRevision() }
 
     if (sets.isEmpty() && starred.isEmpty()) {
@@ -113,6 +114,8 @@ fun ReviseTab(viewModel: HomeViewModel, onRevise: (setId: Long, recall: Boolean)
                 onRead = { onRevise(s.set.id, false) },
                 onRecall = { onRevise(s.set.id, true) },
                 onRemove = { viewModel.revisionToggle.remove(ItemRef(s.set.type, s.set.itemId)) },
+                // Only a set made from an idea has a star to give (§2.97).
+                star = if (s.set.type != ItemType.IDEA) null else (s.set.itemId in starredIds) to { on: Boolean -> viewModel.setStarred(s.set.itemId, on) },
             )
         }
     }
@@ -202,7 +205,14 @@ private fun TodayCard(today: RevisionRepository.Today, onStart: () -> Unit) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SetCard(s: RevisionRepository.SetSummary, onRead: () -> Unit, onRecall: () -> Unit, onRemove: () -> Unit) {
+private fun SetCard(
+    s: RevisionRepository.SetSummary,
+    onRead: () -> Unit,
+    onRecall: () -> Unit,
+    onRemove: () -> Unit,
+    /** Whether the set's idea is starred and how to change that; null for a note's set. */
+    star: Pair<Boolean, (Boolean) -> Unit>? = null,
+) {
     var menu by remember { mutableStateOf(false) }
     val accent = s.kind?.let { kindColor(it) } ?: tabAccent(s.set.type)
     Box {
@@ -259,6 +269,9 @@ private fun SetCard(s: RevisionRepository.SetSummary, onRead: () -> Unit, onReca
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             DropdownMenuItem(text = { Text("Read") }, onClick = { menu = false; onRead() })
             DropdownMenuItem(text = { Text("Review what is due") }, enabled = s.due + s.new > 0, onClick = { menu = false; onRecall() })
+            star?.let { (on, set) ->
+                DropdownMenuItem(text = { Text(if (on) "Unstar" else "Star") }, onClick = { menu = false; set(!on) })
+            }
             DropdownMenuItem(text = { Text("Remove from revision") }, onClick = { menu = false; onRemove() })
         }
     }

@@ -12,10 +12,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.xcommandcenter.data.entity.ItemIndexEntry
 import com.example.xcommandcenter.data.entity.RevisionCardEntity
+import com.example.xcommandcenter.data.repository.IdeaRepository
 import com.example.xcommandcenter.data.repository.LinkRepository
 import com.example.xcommandcenter.data.repository.RevisionRepository
 import com.example.xcommandcenter.data.repository.RevisionRepository.Tree
 import com.example.xcommandcenter.domain.ItemRef
+import com.example.xcommandcenter.domain.ItemType
 import com.example.xcommandcenter.domain.Spaced
 import com.example.xcommandcenter.ui.common.ItemCardData
 import com.example.xcommandcenter.ui.common.ItemCardSource
@@ -40,6 +42,7 @@ class RevisionViewModel(
     private val repo: RevisionRepository,
     private val links: LinkRepository,
     private val cards: ItemCardSource,
+    private val ideas: IdeaRepository,
 ) : ViewModel() {
     enum class Mode(val label: String) { READ("Read"), RECALL("Recall"), BOOK("Book") }
 
@@ -95,6 +98,25 @@ class RevisionViewModel(
     val linked: StateFlow<List<ItemCardData>> = snapshotFlow { current?.ref }
         .flatMapLatest { ref -> if (ref == null) flowOf(emptyList()) else cards.cardsFor(ref, links.observeLinked(ref)) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** The ids of the starred ideas, for the star in the title bar (§2.97). */
+    val starred: StateFlow<Set<Long>> = ideas.observeStarred()
+        .map { list -> list.map { it.id }.toSet() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
+    /**
+     * The idea the title bar's star is for: the one shown, or in Book the set's own idea; null
+     * when that is a note or one of its points, which can't be starred.
+     */
+    val starTarget: Long? get() {
+        val node = if (mode == Mode.BOOK) tree?.let { it.node(it.root) } else current
+        return node?.ref?.takeIf { it.type == ItemType.IDEA }?.id
+    }
+
+    fun toggleStar(ideaId: Long) {
+        val now = ideaId !in starred.value
+        viewModelScope.launch { ideas.setStarred(ideaId, now) }
+    }
 
     val current: RevisionRepository.Node? get() = key?.let { k -> tree?.nodes?.get(k) }
 

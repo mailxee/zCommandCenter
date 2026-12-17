@@ -1917,6 +1917,11 @@ it a card. Tapping one reads it on its own in `RevisionScreen` (`revise?idea=`):
 without the ideas under it, built by `RevisionRepository.ideaTree` as a set that is never stored.
 There is no Recall or Book for it. Pressing and holding offers Read and Unstar.
 
+Stars can also be given from revising: the reading screen's title bar has a star for the idea
+shown (in Read and Recall), or in Book for the set's own idea (`RevisionViewModel.starTarget`);
+it has none for a note or a note's point. A set's press-and-hold menu has Star / Unstar for its
+idea, and none for a note's set.
+
 ---
 
 ## 3. Walkthrough: marking a habit done from the Habits tab
