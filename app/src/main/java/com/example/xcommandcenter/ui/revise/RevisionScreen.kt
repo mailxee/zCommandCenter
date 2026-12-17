@@ -11,7 +11,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,7 +24,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -113,6 +118,15 @@ fun RevisionScreen(
     val cards by viewModel.cardsByRef.collectAsStateWithLifecycle()
     val starred by viewModel.starred.collectAsStateWithLifecycle()
     val tree = viewModel.tree
+    // Back closes the search, then steps back through the places read, then leaves (§2.98).
+    val back: () -> Unit = {
+        when {
+            viewModel.searching -> viewModel.closeSearch()
+            viewModel.canStepBack -> viewModel.stepBack()
+            else -> onBack()
+        }
+    }
+    BackHandler(enabled = viewModel.searching || viewModel.canStepBack) { back() }
 
     ModalNavigationDrawer(
         drawerState = drawer,
@@ -135,8 +149,11 @@ fun RevisionScreen(
                             overflow = TextOverflow.Ellipsis,
                         )
                     },
-                    navigationIcon = { IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = "Back") } },
+                    navigationIcon = { IconButton(onClick = back) { Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = "Back") } },
                     actions = {
+                        if (viewModel.mode != Mode.RECALL && tree != null && !viewModel.searching) {
+                            IconButton(onClick = viewModel::openSearch) { Icon(painterResource(R.drawable.ic_search), contentDescription = "Search") }
+                        }
                         if (viewModel.mode != Mode.BOOK && tree != null) {
                             IconButton(onClick = { scope.launch { drawer.open() } }) { Icon(painterResource(R.drawable.ic_outline_tree), contentDescription = "Outline") }
                         }
@@ -153,11 +170,12 @@ fun RevisionScreen(
                     },
                 )
             },
-            bottomBar = { if (!viewModel.loading) BottomControls(viewModel) },
+            bottomBar = { if (!viewModel.loading && !viewModel.searching) BottomControls(viewModel) },
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
                 when {
                     viewModel.loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                    viewModel.searching && tree != null -> SearchView(tree, viewModel)
                     tree == null && viewModel.ideaId != 0L -> Empty("This idea is gone. It may be in the recycle bin.")
                     tree == null && viewModel.mode != Mode.RECALL -> Empty("This set's idea or note is gone. It may be in the recycle bin.")
                     viewModel.mode == Mode.BOOK && tree != null -> BookView(tree, viewModel)
@@ -169,6 +187,61 @@ fun RevisionScreen(
     }
 
     if (viewModel.trail.isNotEmpty()) SideTrip(viewModel, onOpen)
+}
+
+/** Searching the place shown and what is under it, or the whole set in Book (§2.98). */
+@Composable
+private fun SearchView(tree: RevisionRepository.Tree, viewModel: RevisionViewModel) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    val from = viewModel.searchFrom?.let { tree.nodes[it] }
+    val results = viewModel.results
+    Column(Modifier.fillMaxSize()) {
+        OutlinedTextField(
+            value = viewModel.query,
+            onValueChange = viewModel::search,
+            singleLine = true,
+            placeholder = { Text(if (from == null || from.key == tree.root) "Search this set" else "Search under ${from.title}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
+            trailingIcon = { IconButton(onClick = viewModel::closeSearch) { Icon(painterResource(R.drawable.ic_close), contentDescription = "Close search") } },
+            shape = RoundedCornerShape(22.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).focusRequester(focus),
+        )
+        when {
+            viewModel.query.isBlank() -> Unit
+            results.isEmpty() -> Empty("Nothing matches.")
+            else -> LazyColumn(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(results, key = { it.key }) { hit -> HitRow(hit, tree.nodes[hit.key]) { viewModel.pick(hit) } }
+            }
+        }
+    }
+}
+
+/** A place found by a search: its title, the path above it and the line that matched (§2.98). */
+@Composable
+fun HitRow(hit: RevisionRepository.Hit, node: RevisionRepository.Node?, onClick: () -> Unit) {
+    val accent = node?.let { nodeColor(it) } ?: hit.kind?.let { kindColor(it) } ?: MaterialTheme.colorScheme.onSurfaceVariant
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick),
+    ) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(
+                painterResource(node?.let { nodeIcon(it) } ?: hit.kind?.let { kindIcon(it) } ?: R.drawable.ic_post),
+                contentDescription = null,
+                tint = accent,
+                modifier = Modifier.size(20.dp).padding(top = 2.dp),
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (hit.path.isNotEmpty()) {
+                    Text(hit.path.joinToString(" › "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(hit.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                hit.snippet?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+            }
+        }
+    }
 }
 
 @Composable
@@ -309,9 +382,10 @@ private fun Reader(viewModel: RevisionViewModel) {
 @Composable
 private fun Breadcrumbs(tree: RevisionRepository.Tree, key: String, enabled: Boolean, onJump: (String) -> Unit) {
     val path = generateSequence(key) { tree.node(it).parent }.toList().asReversed()
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    // The path wraps onto more lines rather than running off the screen (§2.98).
+    FlowRow(
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         path.forEachIndexed { i, k ->
             if (i > 0) Text("›", color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(horizontal = 2.dp))
@@ -321,7 +395,6 @@ private fun Breadcrumbs(tree: RevisionRepository.Tree, key: String, enabled: Boo
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = if (here) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (here) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
                     .then(if (!here && enabled) Modifier.clickable { onJump(k) } else Modifier)
@@ -561,7 +634,14 @@ private fun BookView(tree: RevisionRepository.Tree, viewModel: RevisionViewModel
         }
         walk(tree.root)
     }
-    LazyColumn(contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    val list = rememberLazyListState()
+    LaunchedEffect(viewModel.scrollTo) {
+        val k = viewModel.scrollTo ?: return@LaunchedEffect
+        val i = shown.indexOf(k)
+        if (i >= 0) list.animateScrollToItem(i + 1) // after the Collapse all button
+        viewModel.scrollTo = null
+    }
+    LazyColumn(state = list, contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             TextButton(onClick = viewModel::foldAll) { Text(if (viewModel.folded.isEmpty()) "Collapse all" else "Expand all") }
         }

@@ -74,6 +74,7 @@ fun AppNavHost(
                 onMap = { root -> navController.navigate(Routes.map(root)) },
                 onRevise = { setId, recall -> navController.navigate(Routes.revise(setId, if (recall) "RECALL" else "READ")) },
                 onReadIdea = { navController.navigate(Routes.readIdea(it)) },
+                onReadAt = { setId, at -> navController.navigate(Routes.revise(setId, "READ", at)) },
                 sharedOutline = sharedOutline,
                 onSharedOutlineTaken = onSharedOutlineTaken,
             )
@@ -84,6 +85,7 @@ fun AppNavHost(
                 navArgument(Routes.ARG_SET) { type = NavType.LongType; defaultValue = 0L },
                 navArgument(Routes.ARG_MODE) { type = NavType.StringType; defaultValue = "READ" },
                 navArgument(Routes.ARG_IDEA) { type = NavType.LongType; defaultValue = 0L },
+                navArgument(Routes.ARG_AT) { type = NavType.StringType; defaultValue = "" },
             ),
         ) {
             RevisionScreen(onBack = back, onOpen = open)

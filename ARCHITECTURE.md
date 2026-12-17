@@ -1922,6 +1922,24 @@ shown (in Read and Recall), or in Book for the set's own idea (`RevisionViewMode
 it has none for a note or a note's point. A set's press-and-hold menu has Star / Unstar for its
 idea, and none for a note's set.
 
+### 2.98 Searching while revising, and back through what was read
+
+- **The Revise tab's search** (its own box where the other tabs have theirs; `reviseQuery`) looks
+  through every set and every starred idea: titles, explanations, lists and a note's points, each
+  needing every word typed, in any case. `RevisionRepository.search` builds each set's tree and
+  then each starred idea's, leaving out a starred idea already found in a set. A result shows the
+  path above it (or "★ Starred") and the line that matched; tapping it reads the set from that
+  place (`revise?…&at=<key>`) or reads the starred idea.
+- **The reading screen's search** (🔍 in the title bar, not in Recall) looks only at the place shown
+  and what is under it, or in Book at the whole set (`searchFrom`). A result is shown (in Read) or
+  scrolled to with the sections above it unfolded (in Book).
+- **Back** (the back key or gesture, and the title bar's ←, alike) closes the search, then steps
+  back through the places read in Read (`history`: every move adds the place left, a linked idea's
+  jump included), and when there are none leaves the screen. Recall and Book leave at once. The
+  "Back to …" pill after a link also steps the history back to that place.
+- **The breadcrumb path** wraps onto more lines instead of running off the screen; the title bar
+  is unchanged.
+
 ---
 
 ## 3. Walkthrough: marking a habit done from the Habits tab

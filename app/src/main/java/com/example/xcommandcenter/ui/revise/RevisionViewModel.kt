@@ -70,6 +70,31 @@ class RevisionViewModel(
     var move by mutableStateOf(Move.NONE)
         private set
 
+    /** Where to start reading (a search result's place, §2.98); empty for the top. */
+    private val startAt: String = handle.get<String>(Routes.ARG_AT).orEmpty()
+
+    /**
+     * The places read before this one, for the back key and the back arrow (§2.98): every move in
+     * Read adds the place left. Empty, back leaves the screen.
+     */
+    val history = mutableStateListOf<Pair<Tree, String>>()
+
+    // Searching what is shown and below it (§2.98).
+    var searching by mutableStateOf(false)
+        private set
+    var query by mutableStateOf("")
+        private set
+
+    /** Where the search looks: the place shown when it was opened (Read), or the whole set (Book). */
+    var searchFrom by mutableStateOf<String?>(null)
+        private set
+
+    val results: List<RevisionRepository.Hit>
+        get() = tree?.let { t -> searchFrom?.let { RevisionRepository.search(t, it, RevisionRepository.words(query)) } }.orEmpty()
+
+    /** A place for Book to scroll to, once. */
+    var scrollTo by mutableStateOf<String?>(null)
+
     /** Where to come back to after jumping to an idea from a side trip. */
     val back = mutableStateListOf<Pair<Tree, String>>()
 
@@ -130,7 +155,7 @@ class RevisionViewModel(
                 val ids = if (setId == 0L) repo.setIds() else listOf(setId)
                 ids.mapNotNull { repo.tree(it) }
             }
-            trees.firstOrNull()?.let { tree = it; key = it.root }
+            trees.firstOrNull()?.let { tree = it; key = it.root.let { r -> startAt.takeIf { s -> s in it.nodes } ?: r } }
             if (mode == Mode.RECALL) loadQueue()
             loading = false
         }
@@ -155,6 +180,8 @@ class RevisionViewModel(
         if (m == mode) return
         mode = m
         trail.clear()
+        history.clear()
+        closeSearch()
         if (m == Mode.RECALL) viewModelScope.launch { loadQueue() }
         else if (tree == null) trees.firstOrNull()?.let { tree = it; key = it.root }
     }
@@ -182,7 +209,10 @@ class RevisionViewModel(
 
     private fun go(to: String?, how: Move, keepBack: Boolean = false) {
         if (to == null || tree?.nodes?.containsKey(to) != true) return
-        if (!keepBack) back.clear()
+        if (!keepBack) {
+            back.clear()
+            remember()
+        }
         move = how
         key = to
     }
@@ -211,11 +241,60 @@ class RevisionViewModel(
         go(to, if (order.indexOf(to) > order.indexOf(key)) Move.DOWN else Move.UP)
     }
 
+    /** Back to where a linked idea was opened from; the history steps back past the places since. */
     fun goBack() {
         val (t, k) = back.removeLastOrNull() ?: return
+        val i = history.indexOfLast { it.first === t && it.second == k }
+        if (i >= 0) repeat(history.size - i) { history.removeAt(history.lastIndex) }
         tree = t
         move = Move.UP
         key = k
+    }
+
+    /** Whether back returns to a place read before; if not, it leaves. Recall and Book only leave. */
+    val canStepBack: Boolean get() = mode == Mode.READ && history.isNotEmpty()
+
+    /** Back to the place read before this one (§2.98). */
+    fun stepBack() {
+        val (t, k) = history.removeLastOrNull() ?: return
+        back.lastOrNull()?.let { (bt, bk) -> if (bt === t && bk == k) back.removeAt(back.lastIndex) }
+        tree = t
+        move = Move.UP
+        key = k
+    }
+
+    /** Adds the place shown to the history, before moving away from it. */
+    private fun remember() {
+        val t = tree ?: return
+        val k = key ?: return
+        if (mode == Mode.READ && history.lastOrNull()?.let { it.first === t && it.second == k } != true) history.add(t to k)
+    }
+
+    fun openSearch() {
+        searchFrom = if (mode == Mode.BOOK) tree?.root else key
+        query = ""
+        searching = true
+    }
+
+    fun search(text: String) {
+        query = text
+    }
+
+    fun closeSearch() {
+        searching = false
+        query = ""
+    }
+
+    /** Goes to a place found: in Read it is shown (back returns), in Book the page scrolls to it. */
+    fun pick(hit: RevisionRepository.Hit) {
+        closeSearch()
+        if (mode == Mode.BOOK) {
+            val t = tree ?: return
+            generateSequence(t.nodes[hit.key]?.parent) { t.node(it).parent }.forEach { folded.remove(it) }
+            scrollTo = hit.key
+        } else {
+            jump(hit.key)
+        }
     }
 
     // Side trips.
@@ -230,6 +309,7 @@ class RevisionViewModel(
             val from = tree
             val at = key
             if (from != null && at != null) back.add(from to at)
+            remember()
             trail.clear()
             tree = inTree
             go(inTree.keyOf(entry.ref), Move.DOWN, keepBack = true)

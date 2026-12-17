@@ -40,9 +40,65 @@ class RevisionViewModelTest {
         assertTrue(until())
     }
 
-    private fun model(setId: Long, mode: String) =
-        RevisionViewModel(SavedStateHandle(mapOf(Routes.ARG_SET to setId, Routes.ARG_MODE to mode)), c.revisionRepository, c.linkRepository, c.itemCardSource, c.ideaRepository)
+    private fun model(setId: Long, mode: String, at: String = "") =
+        RevisionViewModel(SavedStateHandle(mapOf(Routes.ARG_SET to setId, Routes.ARG_MODE to mode, Routes.ARG_AT to at)), c.revisionRepository, c.linkRepository, c.itemCardSource, c.ideaRepository)
             .also { vm -> settle { !vm.loading } }
+
+    @Test
+    fun backStepsThroughThePlacesReadThenLeaves() {
+        val root = idea("Root")
+        val a = idea("A", root, 0)
+        val a1 = idea("A1", a, 0)
+        val b = idea("B", root, 1)
+        runBlocking { c.ideaRepository.reorder(listOf(a, b)) }
+        val setId = runBlocking { c.revisionRepository.addSet(ItemRef(ItemType.IDEA, root)) }
+        val vm = model(setId, "READ")
+        assertFalse(vm.canStepBack)
+        vm.down(); vm.down(); vm.jump(key(b))
+        assertEquals(key(b), vm.key)
+        vm.stepBack()
+        assertEquals(key(a1), vm.key)
+        vm.stepBack()
+        assertEquals(key(a), vm.key)
+        vm.stepBack()
+        assertEquals(key(root), vm.key)
+        assertFalse(vm.canStepBack)
+    }
+
+    @Test
+    fun searchLooksUnderThePlaceShownAndAResultIsAPlaceToComeBackFrom() {
+        val root = idea("Root")
+        val a = idea("A", root, 0)
+        runBlocking { c.ideaRepository.save(IdeaEntity(title = "Apples", body = "Red and green fruit", parentId = a)) }
+        val b = idea("B", root, 1)
+        val bApple = runBlocking { c.ideaRepository.save(IdeaEntity(title = "Apple pie", parentId = b)) }
+        runBlocking { c.ideaRepository.reorder(listOf(a, b)) }
+        val setId = runBlocking { c.revisionRepository.addSet(ItemRef(ItemType.IDEA, root)) }
+        val vm = model(setId, "READ")
+        vm.openSearch()
+        vm.search("apple")
+        assertEquals(2, vm.results.size)
+        vm.closeSearch()
+        vm.down() // to A
+        vm.openSearch()
+        vm.search("GREEN fruit")
+        val hit = vm.results.single()
+        assertEquals("Apples", hit.title)
+        assertEquals(listOf("Root", "A"), hit.path)
+        assertEquals("Red and green fruit", hit.snippet)
+        vm.search("pie")
+        assertTrue(vm.results.isEmpty()) // B's idea is not under A
+        vm.search("green")
+        vm.pick(vm.results.single())
+        assertFalse(vm.searching)
+        assertEquals("Apples", vm.current?.title)
+        vm.stepBack()
+        assertEquals(key(a), vm.key)
+
+        // From the tab's search: reading starts at the place found.
+        val at = model(setId, "READ", key(bApple))
+        assertEquals(key(bApple), at.key)
+    }
 
     @Test
     fun theStarIsForTheIdeaShownOrInBookTheSetsIdea() {

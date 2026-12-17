@@ -283,8 +283,66 @@ class RevisionRepository(
     private fun startOfDay(now: Long) = day(now).atStartOfDay(zone()).toInstant().toEpochMilli()
     private fun endOfDay(now: Long) = day(now).plusDays(1).atStartOfDay(zone()).toInstant().toEpochMilli() - 1
 
+    /**
+     * A place found by searching (§2.98): in set [setId], or the starred idea [ideaId] read on its
+     * own; its [key] in that tree, its [path] of titles above it, and the [snippet] that matched.
+     */
+    data class Hit(val setId: Long?, val ideaId: Long?, val key: String, val title: String, val kind: IdeaKind?, val path: List<String>, val snippet: String?)
+
+    /**
+     * Searches every set and every starred idea (§2.98): what contains every word of [query] in its
+     * title, explanation or list. A starred idea already found in a set is not found twice.
+     */
+    suspend fun search(query: String, starred: List<Long>): List<Hit> {
+        val words = words(query)
+        if (words.isEmpty()) return emptyList()
+        val hits = mutableListOf<Hit>()
+        val seen = HashSet<ItemRef>()
+        for (id in setIds()) {
+            val tree = tree(id) ?: continue
+            hits += search(tree, tree.root, words).map { it.copy(setId = id) }
+            tree.order.mapNotNullTo(seen) { k -> tree.node(k).ref }
+        }
+        for (ideaId in starred) {
+            if (ItemRef(ItemType.IDEA, ideaId) in seen) continue
+            val tree = ideaTree(ideaId) ?: continue
+            hits += search(tree, tree.root, words).map { it.copy(ideaId = ideaId) }
+        }
+        return hits
+    }
+
     companion object {
         fun key(ref: ItemRef) = "${ref.type.name}:${ref.id}"
+
+        /** The words of a search, lowercase; a place matches when it has them all. */
+        fun words(query: String): List<String> = query.lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+
+        /** The places at [from] and below it in [tree] that have every one of [words], in reading order. */
+        fun search(tree: Tree, from: String, words: List<String>): List<Hit> {
+            if (words.isEmpty() || from !in tree.nodes) return emptyList()
+            val hits = mutableListOf<Hit>()
+            fun walk(k: String) {
+                val node = tree.node(k)
+                val text = (listOf(node.title, node.body) + node.list).joinToString("\n").lowercase()
+                if (words.all { it in text }) {
+                    val path = generateSequence(node.parent) { tree.node(it).parent }.map { tree.node(it).title }.toList().asReversed()
+                    hits += Hit(null, null, k, node.title, node.kind, path, snippet(node, words))
+                }
+                node.children.forEach(::walk)
+            }
+            walk(from)
+            return hits
+        }
+
+        /** The line of the explanation or list where a word was found, when not in the title. */
+        private fun snippet(node: Node, words: List<String>): String? {
+            if (words.all { it in node.title.lowercase() }) return null
+            val lines = node.body.lines().map { it.trim() }.filter { it.isNotEmpty() } + node.list
+            val line = lines.firstOrNull { l -> words.any { it in l.lowercase() } } ?: return null
+            val at = words.mapNotNull { w -> line.lowercase().indexOf(w).takeIf { it >= 0 } }.min()
+            val start = (at - 40).coerceAtLeast(0)
+            return (if (start > 0) "…" else "") + line.substring(start).take(140)
+        }
 
         /** A note's title, or the first line of its text when it has none; and the rest of the text. */
         private fun noteTitle(note: NoteEntity, text: String): Pair<String, String> {

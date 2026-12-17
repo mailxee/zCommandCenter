@@ -128,6 +128,8 @@ fun HomeScreen(
     onRevise: (setId: Long, recall: Boolean) -> Unit = { _, _ -> },
     /** Reads a starred idea on its own (§2.97). */
     onReadIdea: (ideaId: Long) -> Unit = {},
+    /** Reads set [setId] from the place found by a search (§2.98). */
+    onReadAt: (setId: Long, at: String) -> Unit = { _, _ -> },
     /** A Word outline shared to the app (§2.96): its ideas are previewed for import; [onSharedOutlineTaken] consumes it. */
     sharedOutline: android.net.Uri? = null,
     onSharedOutlineTaken: () -> Unit = {},
@@ -367,6 +369,13 @@ fun HomeScreen(
                     ) { ReviseTabLabel(revising, revisionToday?.total) }
                 }
             }
+            if (revising) {
+                val reviseQuery by viewModel.reviseQuery.collectAsStateWithLifecycle()
+                SearchField(
+                    reviseQuery, viewModel::setReviseQuery, "Search revision and starred",
+                    Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp),
+                )
+            }
             if (!revising) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -388,7 +397,7 @@ fun HomeScreen(
                     label = "tab",
                 ) { tab ->
                     when (tab) {
-                        null -> ReviseTab(viewModel, onRevise, onReadIdea)
+                        null -> ReviseTab(viewModel, onRevise, onReadIdea, onReadAt)
                         ItemType.TASK -> TasksTab(viewModel, open, showFilters)
                         ItemType.HABIT -> HabitsTab(viewModel, open, showFilters)
                         ItemType.PLAN -> PlansTab(viewModel, open, showFilters)
@@ -495,12 +504,18 @@ private fun FilterButton(viewModel: HomeViewModel, tab: ItemType, shown: Boolean
 @Composable
 private fun SearchBar(viewModel: HomeViewModel, tab: ItemType, modifier: Modifier) {
     val query by viewModel.searchQuery.collectAsStateWithLifecycle()
+    SearchField(query, viewModel::setSearchQuery, "Search ${tab.tabLabel.lowercase()}", modifier)
+}
+
+/** The search box of the tabs: shorter than a standard text field, with the same look. */
+@Composable
+private fun SearchField(query: String, onQuery: (String) -> Unit, placeholder: String, modifier: Modifier) {
     // Shorter than a standard text field (44 dp, not 56), with the same look.
     val interaction = remember { MutableInteractionSource() }
     val colors = OutlinedTextFieldDefaults.colors()
     BasicTextField(
         value = query,
-        onValueChange = viewModel::setSearchQuery,
+        onValueChange = onQuery,
         singleLine = true,
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
@@ -514,10 +529,10 @@ private fun SearchBar(viewModel: HomeViewModel, tab: ItemType, modifier: Modifie
             singleLine = true,
             visualTransformation = VisualTransformation.None,
             interactionSource = interaction,
-            placeholder = { Text("Search ${tab.tabLabel.lowercase()}") },
+            placeholder = { Text(placeholder) },
             leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
             trailingIcon = if (query.isEmpty()) null else {
-                { IconButton(onClick = { viewModel.setSearchQuery("") }) { Icon(painterResource(R.drawable.ic_close), contentDescription = "Clear search") } }
+                { IconButton(onClick = { onQuery("") }) { Icon(painterResource(R.drawable.ic_close), contentDescription = "Clear search") } }
             },
             colors = colors,
             contentPadding = PaddingValues(vertical = 0.dp),

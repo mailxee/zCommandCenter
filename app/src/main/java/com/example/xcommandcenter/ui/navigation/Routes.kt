@@ -15,9 +15,11 @@ object Routes {
     const val ARG_MODE = "mode"
     /** A starred idea to read on its own instead of a set (§2.97); 0 for none. */
     const val ARG_IDEA = "idea"
-    const val REVISE = "revise?$ARG_SET={$ARG_SET}&$ARG_MODE={$ARG_MODE}&$ARG_IDEA={$ARG_IDEA}"
+    /** The place to start reading at, by its key in the tree (a search result, §2.98); empty for the top. */
+    const val ARG_AT = "at"
+    const val REVISE = "revise?$ARG_SET={$ARG_SET}&$ARG_MODE={$ARG_MODE}&$ARG_IDEA={$ARG_IDEA}&$ARG_AT={$ARG_AT}"
 
-    fun revise(setId: Long, mode: String): String = "revise?$ARG_SET=$setId&$ARG_MODE=$mode"
+    fun revise(setId: Long, mode: String, at: String = ""): String = "revise?$ARG_SET=$setId&$ARG_MODE=$mode&$ARG_AT=${android.net.Uri.encode(at)}"
 
     fun readIdea(ideaId: Long): String = "revise?$ARG_IDEA=$ideaId"
 

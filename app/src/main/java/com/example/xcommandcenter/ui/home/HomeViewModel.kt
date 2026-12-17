@@ -53,7 +53,11 @@ import com.example.xcommandcenter.domain.today
 import com.example.xcommandcenter.ui.common.HabitSummary
 import com.example.xcommandcenter.ui.common.habitSummary
 import com.example.xcommandcenter.ui.plan.BlockedCompletion
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -407,6 +411,20 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     /** The starred ideas, at the top of the Revise tab (§2.97). */
     val starredIdeas: StateFlow<List<IdeaEntity>> = container.ideaRepository.observeStarred()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** The Revise tab's own search, through every set and starred idea (§2.98). */
+    val reviseQuery = MutableStateFlow("")
+
+    fun setReviseQuery(query: String) {
+        reviseQuery.value = query
+    }
+
+    /** What the Revise tab's search finds; recomputed as the sets or stars change too. */
+    @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
+    val reviseResults: StateFlow<List<RevisionRepository.Hit>> =
+        combine(reviseQuery.debounce(150), revisionSets, starredIdeas) { q, _, starred -> q to starred.map { it.id } }
+            .mapLatest { (q, starred) -> if (q.isBlank()) emptyList() else container.revisionRepository.search(q, starred) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun setStarred(id: Long, starred: Boolean) {
         viewModelScope.launch { container.ideaRepository.setStarred(id, starred) }

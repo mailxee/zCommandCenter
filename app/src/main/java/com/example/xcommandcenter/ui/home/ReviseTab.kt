@@ -45,6 +45,7 @@ import com.example.xcommandcenter.data.repository.RevisionRepository
 import com.example.xcommandcenter.domain.ItemRef
 import com.example.xcommandcenter.domain.ItemType
 import com.example.xcommandcenter.ui.common.kindColor
+import com.example.xcommandcenter.ui.revise.HitRow
 import com.example.xcommandcenter.ui.common.kindIcon
 import com.example.xcommandcenter.ui.common.tabAccent
 import com.example.xcommandcenter.ui.common.tabIcon
@@ -65,12 +66,42 @@ fun reviseAccent() = tabAccent(ItemType.IDEA)
  * revised and what is due. A set opens to be read; pressing and holding one offers more.
  */
 @Composable
-fun ReviseTab(viewModel: HomeViewModel, onRevise: (setId: Long, recall: Boolean) -> Unit, onReadIdea: (Long) -> Unit = {}) {
+fun ReviseTab(
+    viewModel: HomeViewModel,
+    onRevise: (setId: Long, recall: Boolean) -> Unit,
+    onReadIdea: (Long) -> Unit = {},
+    onReadAt: (setId: Long, at: String) -> Unit = { _, _ -> },
+) {
     val sets by viewModel.revisionSets.collectAsStateWithLifecycle()
     val today by viewModel.revisionToday.collectAsStateWithLifecycle()
     val starred by viewModel.starredIdeas.collectAsStateWithLifecycle()
     val starredIds = starred.map { it.id }.toSet()
     LaunchedEffect(Unit) { viewModel.syncRevision() }
+
+    // Searching every set and starred idea (§2.98): the results take the tab's place.
+    val query by viewModel.reviseQuery.collectAsStateWithLifecycle()
+    if (query.isNotBlank()) {
+        val results by viewModel.reviseResults.collectAsStateWithLifecycle()
+        if (results.isEmpty()) {
+            Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+                Text("Nothing matches.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            return
+        }
+        LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(results, key = { "${it.setId}/${it.ideaId}/${it.key}" }) { hit ->
+                // The path names where it is: its set, or Starred.
+                val where = if (hit.setId != null) hit.path.ifEmpty { listOf("Set") } else listOf("★ Starred")
+                HitRow(hit.copy(path = where), null) {
+                    when {
+                        hit.setId != null -> onReadAt(hit.setId, hit.key)
+                        hit.ideaId != null -> onReadIdea(hit.ideaId)
+                    }
+                }
+            }
+        }
+        return
+    }
 
     if (sets.isEmpty() && starred.isEmpty()) {
         Column(
