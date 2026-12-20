@@ -178,6 +178,9 @@ fun noteCardText(note: NoteEntity, listCount: Int) = CardText(
     meta = listOfNotNull(if (listCount > 0) "List of ${listCount.items()}" else null),
 )
 
+/** Adds "🖼 2" to a card whose item has [count] images (§2.100). */
+fun CardText.withImages(count: Int?): CardText = if (count == null || count <= 0) this else copy(meta = meta + "🖼 $count")
+
 private fun Int.items(): String = if (this == 1) "1 item" else "$this items"
 
 fun bookCardText(item: BookWithProgress) = CardText(

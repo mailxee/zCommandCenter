@@ -130,6 +130,7 @@ class IdeaRepository(
             val to = ItemRef(ItemType.IDEA, id)
             dao.moveLinks(from, to)
             dao.moveTags(ItemType.NOTE, noteId, ItemType.IDEA, id)
+            dao.moveImages(ItemType.NOTE, noteId, ItemType.IDEA, id)
             reminders.replace(to, reminders.times(from))
             notes.deleteForGood(noteId)
             FromNote(id, made.size)
@@ -169,6 +170,7 @@ class IdeaRepository(
         val to = ItemRef(ItemType.NOTE, noteId)
         dao.moveLinks(from, to)
         dao.moveTags(ItemType.IDEA, ideaId, ItemType.NOTE, noteId)
+        dao.moveImages(ItemType.IDEA, ideaId, ItemType.NOTE, noteId)
         reminders.replace(to, reminders.times(from))
         val refs = listOf(from) + rows.map { ItemRef(ItemType.IDEA, it.first.id) }
         val delete: suspend () -> Unit = { refs.asReversed().forEach { dao.delete(it.id) } }

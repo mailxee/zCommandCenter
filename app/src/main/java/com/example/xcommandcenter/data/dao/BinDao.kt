@@ -25,4 +25,7 @@ interface BinDao {
 
     @Query("DELETE FROM bin")
     suspend fun deleteAll()
+
+    @Query("SELECT payload FROM bin")
+    suspend fun payloads(): List<String>
 }

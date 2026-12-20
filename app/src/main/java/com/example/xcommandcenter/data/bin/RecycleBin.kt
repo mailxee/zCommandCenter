@@ -32,6 +32,8 @@ class RecycleBin(
     private val dao: BinDao,
     private val prefs: BinPrefsRepository,
     private val reminders: () -> ReminderRepository,
+    /** Deletes image files nothing needs any more, once entries leave the bin for good (§2.100). */
+    private val sweepImages: suspend () -> Unit = {},
 ) {
     val entries: Flow<List<BinEntryEntity>> = dao.observeAll()
 
@@ -64,6 +66,22 @@ class RecycleBin(
     /** Keeps one item, titled from its own row. */
     suspend fun keep(ref: ItemRef, delete: suspend () -> Unit) = keep(listOf(ref), titleOf(ref), delete = delete)
 
+    /** Moves image [imageId] of [owner] to the bin on its own (§2.100), as "Image of …". */
+    suspend fun keepImage(imageId: Long, owner: ItemRef) {
+        val title = "Image of ${titleOf(owner).ifBlank { "Untitled" }}"
+        val entry = db.withTransaction {
+            val sql = db.openHelper.writableDatabase
+            val rows = JSONArray()
+            sql.query("SELECT * FROM images WHERE id = ?", arrayOf<Any>(imageId)).use { c -> while (c.moveToNext()) rows.put(row(c)) }
+            if (rows.length() == 0) return@withTransaction null
+            sql.execSQL("DELETE FROM images WHERE id = ?", arrayOf<Any>(imageId))
+            val payload = JSONObject().put("version", 1).put("moved", JSONArray()).put("rows", JSONObject().put("images", rows)).toString()
+            val e = BinEntryEntity(type = owner.type, itemId = owner.id, title = title, deletedAt = System.currentTimeMillis(), count = 1, payload = payload)
+            e.copy(id = dao.insert(e))
+        }
+        if (entry != null) _lastKept.value = entry
+    }
+
     /** Why an entry couldn't be put back. */
     class RestoreException(message: String) : Exception(message)
 
@@ -83,12 +101,25 @@ class RecycleBin(
         reminders().rescheduleAll()
     }
 
-    suspend fun deleteForever(id: Long) = dao.delete(id)
+    suspend fun deleteForever(id: Long) {
+        dao.delete(id)
+        runCatching { sweepImages() }
+    }
 
-    suspend fun empty() = dao.deleteAll()
+    suspend fun empty() {
+        dao.deleteAll()
+        runCatching { sweepImages() }
+    }
 
     /** Deletes for good what has been in the bin longer than the days set; returns how many. */
-    suspend fun purge(now: Long = System.currentTimeMillis()): Int = dao.deleteOlderThan(now - prefs.days.first() * DAY)
+    suspend fun purge(now: Long = System.currentTimeMillis()): Int =
+        dao.deleteOlderThan(now - prefs.days.first() * DAY).also { if (it > 0) runCatching { sweepImages() } }
+
+    /** The image files the bin's entries would bring back, so they are kept (§2.100). */
+    suspend fun imageFiles(): Set<String> = dao.payloads().flatMapTo(HashSet()) { payload ->
+        val rows = runCatching { JSONObject(payload).getJSONObject("rows").optJSONArray("images") }.getOrNull() ?: return@flatMapTo emptyList()
+        (0 until rows.length()).map { rows.getJSONObject(it).optString("fileName") }.filter { it.isNotEmpty() }
+    }
 
     // Reading what a delete removes.
 
@@ -163,6 +194,7 @@ class RecycleBin(
             add("links", "(aType = ? AND aId = ?) OR (bType = ? AND bId = ?)", ref.type.name, ref.id, ref.type.name, ref.id)
             add("item_tags", "type = ? AND itemId = ?", ref.type.name, ref.id)
             add("reminders", "itemType = ? AND itemId = ?", ref.type.name, ref.id)
+            add("images", "ownerType = ? AND ownerId = ?", ref.type.name, ref.id)
         }
         rows["item_tags"]?.values?.map { it.getLong("tagId") }?.distinct()?.forEach { add("tags", "id = ?", it) }
         rows["links"]?.values?.mapNotNull { it.optLong("labelId", -1).takeIf { id -> id >= 0 && !it.isNull("labelId") } }?.distinct()?.forEach { add("link_labels", "id = ?", it) }
@@ -195,6 +227,7 @@ class RecycleBin(
     private val order = listOf(
         "tasks", "checklist_items", "habits", "habit_marks", "plans", "notes", "note_list_items", "books", "chapters", "quotes",
         "blocks", "people", "person_profiles", "person_items", "ideas", "idea_list_items", "link_labels", "tags", "item_tags", "links", "reminders",
+        "images",
     )
 
     private fun exists(sql: SupportSQLiteDatabase, table: String, id: Long): Boolean =
@@ -247,6 +280,14 @@ class RecycleBin(
                         continue
                     }
                     "item_tags" -> values.put("tagId", tagIds[row.getLong("tagId")] ?: continue)
+                    "images" -> {
+                        // An image back on its own needs its owner; with its owner, the owner is back already.
+                        val owner = ItemType.valueOf(row.getString("ownerType"))
+                        if (!exists(sql, table(owner), row.getLong("ownerId"))) {
+                            if (tables.length() == 1) throw RestoreException("Its ${owner.singular.lowercase()} is no longer there.")
+                            continue
+                        }
+                    }
                     "links" -> {
                         val a = ItemType.valueOf(row.getString("aType")) to row.getLong("aId")
                         val b = ItemType.valueOf(row.getString("bType")) to row.getLong("bId")

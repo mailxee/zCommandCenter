@@ -65,6 +65,7 @@ import com.example.xcommandcenter.domain.PlanTree
 import com.example.xcommandcenter.ui.AppViewModelProvider
 import com.example.xcommandcenter.ui.common.DetailScaffold
 import com.example.xcommandcenter.ui.common.KindIcon
+import com.example.xcommandcenter.ui.common.ImagesSection
 import com.example.xcommandcenter.ui.common.LinkedItemsSection
 import com.example.xcommandcenter.ui.common.LinksInText
 import com.example.xcommandcenter.ui.common.ListEditor
@@ -219,6 +220,7 @@ fun IdeaDetailScreen(
 
         PriorityField(idea.priority) { p -> viewModel.update { it.copy(priority = p) } }
         RemindersSection(viewModel)
+        ImagesSection(viewModel)
         TagsSection(viewModel)
         LinkedItemsSection(viewModel, onOpen)
     }

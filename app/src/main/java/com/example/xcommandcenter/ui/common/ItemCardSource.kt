@@ -75,6 +75,8 @@ class ItemCardSource(
     private val links: LinkRepository,
     private val tags: TagRepository,
     private val reminders: ReminderRepository,
+    /** How many images each item has (§2.100). */
+    private val imageCounts: Flow<Map<ItemRef, Int>> = kotlinx.coroutines.flow.flowOf(emptyMap()),
 ) {
     val terms: Flow<Glossary.Terms> = glossary.terms
 
@@ -106,9 +108,10 @@ class ItemCardSource(
     }
 
     private val texts: Flow<Map<ItemRef, Pair<CardText, CardControl?>>> =
-        combine(baseTexts, ideas.observeAll(), ideas.observeListCounts()) { base, ideaList, ideaLists ->
+        combine(baseTexts, ideas.observeAll(), ideas.observeListCounts(), imageCounts) { base, ideaList, ideaLists, images ->
             val byId = ideaList.associateBy { it.id }
-            base + ideaList.associate { ItemRef(ItemType.IDEA, it.id) to (ideaCardText(it, byId[it.parentId], listCount = ideaLists[it.id] ?: 0) to null) }
+            val all = base + ideaList.associate { ItemRef(ItemType.IDEA, it.id) to (ideaCardText(it, byId[it.parentId], listCount = ideaLists[it.id] ?: 0) to null) }
+            if (images.isEmpty()) all else all.mapValues { (ref, v) -> v.first.withImages(images[ref]) to v.second }
         }
 
     private data class NoteBookQuote(

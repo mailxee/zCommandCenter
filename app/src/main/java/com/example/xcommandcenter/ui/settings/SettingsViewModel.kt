@@ -56,7 +56,24 @@ class SettingsViewModel(
     private val mapPrefs: MapPrefsRepository,
     private val complete: com.example.xcommandcenter.data.backup.CompleteBackup,
     private val archivePrefs: com.example.xcommandcenter.data.prefs.ArchivePrefsRepository,
+    private val images: com.example.xcommandcenter.data.repository.ImageRepository,
 ) : ViewModel() {
+
+    /** Where images are saved (§2.100): its full place, "" when it can't be reached, null when none is chosen. */
+    val imagesFolderName: StateFlow<String?> = images.folder
+        .map { f -> f?.let { autoBackup.folderPath(it).orEmpty() } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun chooseImagesFolder(folder: Uri) {
+        viewModelScope.launch {
+            try {
+                images.setFolder(folder)
+                message = "New images are saved in that folder now."
+            } catch (e: SecurityException) {
+                message = "That folder can't be kept for images. Try another."
+            }
+        }
+    }
 
     /** Archiving tasks (§2.92). */
     val archiveDays: StateFlow<Int> = archivePrefs.days

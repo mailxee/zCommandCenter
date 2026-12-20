@@ -235,7 +235,7 @@ class CompleteBackup(
         const val NEWER = "This backup was made by a newer version of the app. Update the app, then restore it. Nothing was restored."
 
         /** The daily backup's settings: this phone's, never taken from a backup or replaced by one. */
-        fun isLocal(key: String): Boolean = key.startsWith("auto_backup_")
+        fun isLocal(key: String): Boolean = key.startsWith("auto_backup_") || key == com.example.xcommandcenter.data.repository.ImageRepository.FOLDER_KEY
 
         /** The app's own tables in [db]: Room's bookkeeping and SQLite's are left out. */
         private fun tables(db: SupportSQLiteDatabase): List<String> =

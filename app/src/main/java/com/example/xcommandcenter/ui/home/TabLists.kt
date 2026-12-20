@@ -4,6 +4,7 @@ import com.example.xcommandcenter.ui.common.HabitSummary
 import com.example.xcommandcenter.ui.common.CardAction
 import com.example.xcommandcenter.domain.AppMode
 import com.example.xcommandcenter.ui.common.personCardText
+import com.example.xcommandcenter.ui.common.withImages
 import com.example.xcommandcenter.ui.common.ideaCardText
 import com.example.xcommandcenter.domain.Glossary
 import com.example.xcommandcenter.ui.common.KindIcon
@@ -452,6 +453,7 @@ fun NotesTab(viewModel: HomeViewModel, onOpen: (ItemRef) -> Unit, controls: Bool
     val notes by viewModel.notes.collectAsStateWithLifecycle()
     val revising by viewModel.revisionToggle.roots.collectAsStateWithLifecycle()
     val listCounts by viewModel.noteListCounts.collectAsStateWithLifecycle()
+    val imageCounts by viewModel.imageCounts.collectAsStateWithLifecycle()
     val links by viewModel.linksByOwner.collectAsStateWithLifecycle()
     val tagFilter by viewModel.tagFilter.collectAsStateWithLifecycle()
     val reorder by viewModel.reorderMode.collectAsStateWithLifecycle()
@@ -472,7 +474,7 @@ fun NotesTab(viewModel: HomeViewModel, onOpen: (ItemRef) -> Unit, controls: Bool
             ReorderableItem(drag.state, key = note.id, enabled = movable) {
                 ItemCard(
                     ItemType.NOTE,
-                    text = noteCardText(note, listCounts[note.id] ?: 0),
+                    text = noteCardText(note, listCounts[note.id] ?: 0).withImages(imageCounts[ref]),
                     links = links[ref].orEmpty(),
                     tags = tagFilter.tagsOf(ref),
                     onLongClick = { viewModel.showNetwork(ref) },
@@ -556,6 +558,7 @@ fun QuotesTab(viewModel: HomeViewModel, onOpen: (ItemRef) -> Unit, controls: Boo
 fun PeopleTab(viewModel: HomeViewModel, onOpen: (ItemRef) -> Unit, controls: Boolean) {
     val people by viewModel.people.collectAsStateWithLifecycle()
     val lists by viewModel.personLists.collectAsStateWithLifecycle()
+    val imageCounts by viewModel.imageCounts.collectAsStateWithLifecycle()
     val links by viewModel.linksByOwner.collectAsStateWithLifecycle()
     val tagFilter by viewModel.tagFilter.collectAsStateWithLifecycle()
     val reorder by viewModel.reorderMode.collectAsStateWithLifecycle()
@@ -570,7 +573,7 @@ fun PeopleTab(viewModel: HomeViewModel, onOpen: (ItemRef) -> Unit, controls: Boo
             ReorderableItem(drag.state, key = person.id, enabled = movable) {
                 ItemCard(
                     ItemType.PERSON,
-                    text = personCardText(person, lists[person.id]),
+                    text = personCardText(person, lists[person.id]).withImages(imageCounts[ref]),
                     links = links[ref].orEmpty(),
                     tags = tagFilter.tagsOf(ref),
                     onLongClick = { viewModel.showNetwork(ref) },
@@ -599,6 +602,7 @@ fun IdeasTab(viewModel: HomeViewModel, onOpen: (ItemRef) -> Unit, controls: Bool
     val kinds by viewModel.ideaKinds.collectAsStateWithLifecycle()
     val tabModes by viewModel.tabModes.collectAsStateWithLifecycle()
     val ideaListCounts by viewModel.ideaListCounts.collectAsStateWithLifecycle()
+    val imageCounts by viewModel.imageCounts.collectAsStateWithLifecycle()
     val reorder by viewModel.reorderMode.collectAsStateWithLifecycle()
     val view = viewModel.priorityView(ItemType.IDEA)
     val movable = reorder && view.sort == PrioritySort.CUSTOM
@@ -637,7 +641,7 @@ fun IdeasTab(viewModel: HomeViewModel, onOpen: (ItemRef) -> Unit, controls: Bool
                         ItemType.IDEA,
                         // The kind's icon leads the row, where the outline's lines meet it, rather than in the title.
                         text = ideaCardText(idea, hidden = hidden, listCount = ideaListCounts[idea.id] ?: 0).let { t ->
-                            t.copy(kind = null, meta = t.meta + listOfNotNull(inDo.takeIf { it > 0 }?.let { "⇄ $it in Do" }))
+                            t.copy(kind = null, meta = t.meta + listOfNotNull(inDo.takeIf { it > 0 }?.let { "⇄ $it in Do" })).withImages(imageCounts[ref])
                         },
                         leading = { Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { KindIcon(idea.kind, size = 22.dp) } },
                         links = links[ref].orEmpty(),

@@ -1960,6 +1960,36 @@ starts folded.
   32 dp bar, a block's end to its 22 dp strip, drawn inside the card. Hour labels inside either
   are hidden, and taps on either add nothing.
 
+### 2.100 Images with people, ideas and notes
+
+People, ideas and notes can have images. The pictures are files in a folder the user chooses, not
+rows in the database, so they can be seen in the Files app and don't make the database large.
+
+- **Folder.** The first time an image is added, `ImagesSection` asks for a folder and opens Android's
+  folder picker at Documents, where a new folder can be made. `ImageRepository.setFolder` keeps
+  access with `takePersistableUriPermission`. The folder is stored under `images_folder` in the
+  settings store; `CompleteBackup.isLocal` leaves that key out of backups, because access to the
+  folder belongs to this phone. Settings › Images folder shows where it is and lets the user change it.
+  If access is lost, `hasFolder` is false and the app asks again. Files are found by name, so
+  moving them into a new folder is enough.
+- **Adding.** From the gallery (`PickMultipleVisualMedia`) or the camera (`TakePicture` into
+  `cache/camera/`, shared through the `${applicationId}.files` FileProvider). `ImageRepository.add`
+  turns the picture upright from its EXIF data and shrinks it to at most `MAX_SIDE` (2000 px) on its
+  longest side. It then saves it as a JPEG named `idea-12-a3f9c1.jpg` and adds a row to the
+  `images` table (DB 21): owner type, owner id, file name and position.
+- **Showing.** The page shows the thumbnails in a row; a tap opens them full screen, with swiping
+  between them. Bitmaps are read with `inSampleSize` and cached in a 32 MB `LruCache`. Cards show
+  "🖼 N" (`CardText.withImages`) from `ImageRepository.counts`.
+- **Removing.** The full-screen view's delete button calls `RecycleBin.keepImage`. That moves the
+  image's row into its own bin entry, "Image of …". Deleting an item takes its image rows into the
+  bin with it (`ItemCleanup.deleteRefs`, plus `"images"` in the bin's tables). A file is deleted
+  only when no row and no bin entry names it: `ImageRepository.sweep` runs after
+  `deleteForever`, `empty` and `purge`. It touches only files with this app's names (`OURS`). If the
+  image's item is gone, an image on its own can't be put back.
+- **Turning a note into an idea, or back,** moves its images (`IdeaDao.moveImages`).
+- **Backups** (next build): the complete backup will carry the files in `images/`, and restoring will
+  ask where to put them. Until then, restoring a workbook drops image rows (`BackupDao.deleteAll`).
+
 ---
 
 ## 3. Walkthrough: marking a habit done from the Habits tab

@@ -124,9 +124,11 @@ interface BackupDao {
     suspend fun deleteBin()
 
     @Query("DELETE FROM kept_findings") suspend fun deleteKeptFindings()
+    @Query("DELETE FROM images") suspend fun deleteImages()
 
     @Transaction
     suspend fun deleteAll() {
+        deleteImages()
         deleteItemTags()
         deleteReminders()
         deleteTags()

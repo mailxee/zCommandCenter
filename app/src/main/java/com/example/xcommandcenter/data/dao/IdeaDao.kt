@@ -120,6 +120,10 @@ interface IdeaDao : ItemCleanup {
     @Query("UPDATE OR IGNORE item_tags SET type = :toType, itemId = :toId WHERE type = :fromType AND itemId = :fromId")
     suspend fun moveTags(fromType: ItemType, fromId: Long, toType: ItemType, toId: Long)
 
+    /** An item's images go with it when it becomes another kind of item (§2.100). */
+    @Query("UPDATE images SET ownerType = :toType, ownerId = :toId WHERE ownerType = :fromType AND ownerId = :fromId")
+    suspend fun moveImages(fromType: ItemType, fromId: Long, toType: ItemType, toId: Long)
+
     /**
      * Moves every link of [from] to [to], keeping each link's other end and age. Links are stored
      * with their pair in order (see [LinkEntity.between]), so each is made again rather than edited.

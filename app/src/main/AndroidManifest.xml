@@ -95,6 +95,17 @@
         </receiver>
 
         <!-- Read-only data for apps the user allows in Settings, Data sharing (see ShareProvider). -->
+        <!-- Hands the camera a file in the cache to take a photo into (§2.100). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
         <provider
             android:name=".share.ShareProvider"
             android:authorities="${applicationId}.share"

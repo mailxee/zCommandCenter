@@ -338,6 +338,9 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     /** List items per idea id, for the "List of 3 items" line. */
     val ideaListCounts: StateFlow<Map<Long, Int>> = ideasRepo.observeListCounts().stateIn(emptyMap())
 
+    /** How many images each person, idea and note has, for the 🖼 on their cards (§2.100). */
+    val imageCounts: StateFlow<Map<ItemRef, Int>> = container.imageRepository.counts.stateIn(emptyMap())
+
     val books: StateFlow<List<BookWithProgress>> =
         booksRepo.observeAllWithProgress().sortedAndFiltered(ItemType.BOOK, { it.book.id }, { it.book.priority }) {
             listOf(it.book.title, it.book.author, it.book.description)

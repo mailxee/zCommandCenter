@@ -364,6 +364,7 @@ fun SettingsScreen(
                 ),
             ) { Text("Delete everything") }
             DailyBackupSettings(viewModel)
+            ImagesFolderSettings(viewModel)
         }
     }
 
@@ -704,6 +705,34 @@ private fun KeepChoices(label: String, keep: Int, set: (Int) -> Unit) {
                 shape = SegmentedButtonDefaults.itemShape(i, choices.size),
                 icon = {},
             ) { Text("$n") }
+        }
+    }
+}
+
+/** The folder images are saved in (§2.100), chosen with Android's folder picker. */
+@Composable
+private fun ImagesFolderSettings(viewModel: SettingsViewModel) {
+    val name by viewModel.imagesFolderName.collectAsStateWithLifecycle()
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        uri?.let(viewModel::chooseImagesFolder)
+    }
+    SectionTitle("Images folder")
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                when {
+                    name == null -> "Not chosen yet. You'll be asked when you first add an image."
+                    name!!.isEmpty() -> "The folder can't be reached: choose it again"
+                    else -> "In $name"
+                },
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                "Images added to people, ideas and notes are saved here as files. If you change the folder, move the files already saved into the new one in your Files app, so they are found.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedButton(onClick = { pick.launch(com.example.xcommandcenter.ui.common.documentsFolder) }) { Text(if (name == null) "Choose folder" else "Change folder") }
         }
     }
 }

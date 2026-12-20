@@ -2,6 +2,7 @@ package com.example.xcommandcenter
 
 import com.example.xcommandcenter.share.HandoffGate
 import com.example.xcommandcenter.data.repository.PersonRepository
+import com.example.xcommandcenter.data.repository.ImageRepository
 import com.example.xcommandcenter.data.repository.IdeaRepository
 import com.example.xcommandcenter.data.prefs.ModeRepository
 import com.example.xcommandcenter.data.prefs.MapPrefsRepository
@@ -73,7 +74,8 @@ class AppContainer(context: Context) {
         carryDays = { reminderPrefsRepository.carryDaysNow() },
     )
     val binPrefsRepository = BinPrefsRepository(context)
-    val recycleBin = RecycleBin(database, database.binDao(), binPrefsRepository) { reminderRepository }
+    val recycleBin: RecycleBin = RecycleBin(database, database.binDao(), binPrefsRepository, { reminderRepository }) { imageRepository.sweep() }
+    val imageRepository: ImageRepository by lazy { ImageRepository(context, database.imageDao()) { recycleBin.imageFiles() } }
     private val scheduleChoiceRepository = ScheduleChoiceRepository(context)
     val scheduleRepository: ScheduleRepository = ScheduleRepository(database.scheduleDao(), scheduleChoiceRepository) { reminderRepository }
     val archivePrefsRepository = ArchivePrefsRepository(context)
@@ -94,6 +96,7 @@ class AppContainer(context: Context) {
     val itemCardSource = ItemCardSource(
         taskRepository, habitRepository, planRepository, noteRepository, bookRepository, quoteRepository,
         blockRepository, personRepository, ideaRepository, glossaryRepository, scheduleRepository, linkRepository, tagRepository, reminderRepository,
+        imageRepository.counts,
     )
     val backupRepository = BackupRepository(
         context, database.backupDao(), reminderRepository, tabOrderRepository, itemStyleRepository, scheduleChoiceRepository, modeRepository,

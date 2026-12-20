@@ -16,9 +16,14 @@ interface ItemCleanup {
     @Query("DELETE FROM item_tags WHERE type = :type AND itemId = :id")
     suspend fun deleteTagsOf(type: ItemType, id: Long)
 
+    /** The item's images (§2.100); their files stay until the bin lets them go. */
+    @Query("DELETE FROM images WHERE ownerType = :type AND ownerId = :id")
+    suspend fun deleteImagesOf(type: ItemType, id: Long)
+
     /** Call inside the item's delete transaction, before deleting its row. */
     suspend fun deleteRefs(type: ItemType, id: Long) {
         deleteLinksOf(type, id)
         deleteTagsOf(type, id)
+        deleteImagesOf(type, id)
     }
 }

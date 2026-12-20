@@ -47,6 +47,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.xcommandcenter.domain.ItemRef
 import com.example.xcommandcenter.ui.AppViewModelProvider
 import com.example.xcommandcenter.ui.common.DetailScaffold
+import com.example.xcommandcenter.ui.common.ImagesSection
 import com.example.xcommandcenter.ui.common.LinkedItemsSection
 import com.example.xcommandcenter.ui.common.RemindersSection
 import com.example.xcommandcenter.ui.common.LinksInText
@@ -111,6 +112,7 @@ fun NoteDetailScreen(
         )
         PriorityField(note.priority) { p -> viewModel.update { it.copy(priority = p) } }
         RemindersSection(viewModel)
+        ImagesSection(viewModel)
         TagsSection(viewModel)
         LinkedItemsSection(viewModel, onOpen)
         OutlinedButton(onClick = { choosingKind = true }) {
