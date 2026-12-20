@@ -1940,6 +1940,26 @@ idea, and none for a note's set.
 - **The breadcrumb path** wraps onto more lines instead of running off the screen; the title bar
   is unchanged.
 
+### 2.99 Long blocks fold to their text
+
+A block taller than its text folds its blank end, as free time folds (§2.43): the card keeps the
+height its text needs and the rest becomes a slim strip ("⌄ 2 h 30 min more", with a red "now"
+when the time now is in it). A tap on the strip opens the block to its full length, and a small ⌃
+at its bottom right folds it again; a tap anywhere else still opens the block's page. Opened
+blocks are kept in `openGaps` (key `<schedule>:block<id>`) while the app runs, so each launch
+starts folded.
+
+- **How much text.** `rememberBlockTextHeight` measures what `BlockCard` draws (padding, title,
+  time, up to two lines of notes at the card's width, a tags line, one line per linked tab) with
+  a `TextMeasurer`, so it follows the font size.
+- **What folds.** `ScheduleAxis.blockFolds` marks each minute that is past some block's text and
+  not within any block's text or an open block's time: blocks side by side share the axis, so one
+  block's text keeps that time unfolded for its neighbour too. A stretch folds only when it saves
+  more than a line beyond its strip.
+- **The axis** takes folds of different heights (`ScheduleAxis.Fold`): free time folds to its
+  32 dp bar, a block's end to its 22 dp strip, drawn inside the card. Hour labels inside either
+  are hidden, and taps on either add nothing.
+
 ---
 
 ## 3. Walkthrough: marking a habit done from the Habits tab

@@ -56,4 +56,32 @@ class ScheduleAxisTest {
         assertEquals("2 h", durationText(120))
         assertEquals("1 h 15 min", durationText(75))
     }
+
+    private fun busy(start: Int, end: Int, text: Int, open: Boolean = false) = ScheduleAxis.Companion.Busy(start, end, text, open)
+
+    @Test
+    fun `a long block folds what is past its text, unless opened`() {
+        // 9:00-13:00 with 45 minutes of text; a short one after it doesn't fold.
+        assertEquals(listOf(585 to 780), ScheduleAxis.blockFolds(listOf(busy(540, 780, 45), busy(780, 810, 40)), min = 20))
+        assertTrue(ScheduleAxis.blockFolds(listOf(busy(540, 780, 45, open = true)), min = 20).isEmpty())
+        // Less blank than the minimum: nothing to fold.
+        assertTrue(ScheduleAxis.blockFolds(listOf(busy(540, 600, 45)), min = 20).isEmpty())
+    }
+
+    @Test
+    fun `a block's text beside it keeps its time unfolded`() {
+        // A 9-13 block beside a 10:00-10:30 one: 9:45-10:30 must stay, so the fold splits around it.
+        assertEquals(listOf(630 to 780), ScheduleAxis.blockFolds(listOf(busy(540, 780, 45), busy(600, 630, 30)), min = 20))
+        // Beside an open block, nothing of its time folds.
+        assertEquals(listOf(720 to 780), ScheduleAxis.blockFolds(listOf(busy(540, 780, 45), busy(570, 720, 30, open = true)), min = 20))
+    }
+
+    @Test
+    fun `folds of different sizes`() {
+        val mixed = ScheduleAxis(listOf(ScheduleAxis.Fold(0, 420, 30f), ScheduleAxis.Fold(585, 780, 20f)), perMinute = 1f)
+        assertEquals(30f + 165, mixed.y(585))
+        assertEquals(30f + 165 + 20, mixed.y(780))
+        assertTrue(mixed.hides(700))
+        assertNull(mixed.minuteAt(30f + 165 + 10))
+    }
 }
