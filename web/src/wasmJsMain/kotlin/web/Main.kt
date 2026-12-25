@@ -69,11 +69,21 @@ fun main() {
 /** The copy as read: its data, the graph and settings made from it, and when it arrived. */
 private class Loaded(val data: WebSnapshot.Data, val graph: LinkGraph, val prefs: WebSnapshot.Prefs, val received: Long?)
 
+/** On zwaheed.com (§2.101) the copy sits beside the page; on the Pi it comes from the Pi's service. */
+private val onSite = pageSource() == "site"
+
 private suspend fun load(): Result<Loaded?> = runCatching {
-    val text = fetchText("api/web.json") ?: return@runCatching null
+    val text = fetchText(if (onSite) "data/web.json" else "api/web.json") ?: return@runCatching null
     val data = WebSnapshot.decode(text)
-    val received = fetchText("api/status")?.let { Regex("\"received\"\\s*:\\s*(\\d+)").find(it)?.groupValues?.get(1)?.toLongOrNull() }
+    val received = if (onSite) data.made else receivedAt()
     Loaded(data, WebSnapshot.graph(data), WebSnapshot.prefs(data), received)
+}
+
+/** When the Pi got its newest copy; on the website, when the phone made the copy there now. */
+private suspend fun receivedAt(): Long? = if (onSite) {
+    fetchText("data/web.json")?.let { Regex("\"made\"\\s*:\\s*(\\d+)").find(it)?.groupValues?.get(1)?.toLongOrNull() }
+} else {
+    fetchText("api/status")?.let { Regex("\"received\"\\s*:\\s*(\\d+)").find(it)?.groupValues?.get(1)?.toLongOrNull() }
 }
 
 /** How often the page looks for a newer copy from the phone. */
@@ -86,7 +96,7 @@ private fun App(dark: Boolean, setDark: (Boolean) -> Unit) {
     var waiting by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) {
         while (true) {
-            val received = fetchText("api/status")?.let { Regex("\"received\"\\s*:\\s*(\\d+)").find(it)?.groupValues?.get(1)?.toLongOrNull() }
+            val received = if (loaded == null) null else receivedAt()
             if (loaded == null || (received != null && received != loaded?.received)) {
                 load().fold(
                     { l -> if (l != null) { loaded = l; problem = null } else if (loaded == null) problem = "No copy yet. In ME Pi on the phone, tap Send now." },
@@ -101,7 +111,7 @@ private fun App(dark: Boolean, setDark: (Boolean) -> Unit) {
     when {
         l != null -> Viewer(l, dark, setDark)
         waiting -> Message("Loading…")
-        else -> Message(problem ?: "Couldn't reach the Pi.")
+        else -> Message(problem ?: if (onSite) "Couldn't read the copy." else "Couldn't reach the Pi.")
     }
 }
 
@@ -121,6 +131,7 @@ private fun Viewer(l: Loaded, dark: Boolean, setDark: (Boolean) -> Unit) {
     var printView by remember { mutableStateOf<MapPrintView?>(null) }
     var printing by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
+    var outline by remember { mutableStateOf(Store.outline) }
 
     val state: MapState = remember(l, mode, root, detailed, version) {
         val base = MapPositions.viewKey(mode, root)
@@ -133,7 +144,12 @@ private fun Viewer(l: Loaded, dark: Boolean, setDark: (Boolean) -> Unit) {
             s.copy(baseKey = base, detailed = detailed, details = if (detailed) l.data.details else emptyMap(), offsets = offsets, moved = offsets.isNotEmpty())
         }
     }
-    val title = state.root?.title ?: "Everything"
+    val title = if (outline) "Ideas" else state.root?.title ?: "Everything"
+    val who = when (l.data.level) {
+        "PUBLIC" -> "Public copy"
+        "ME" -> "Your copy"
+        else -> "Read-only copy"
+    }
 
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -143,11 +159,13 @@ private fun Viewer(l: Loaded, dark: Boolean, setDark: (Boolean) -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    "Read-only copy · " + dateTimeText((l.received ?: l.data.made).toDouble()),
+                    who + " · " + dateTimeText((l.received ?: l.data.made).toDouble()),
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            OutlinedButton({ picking = true }) { Text("Map of…") }
+            FilterChip(!outline, { outline = false; Store.outline = false }, label = { Text("Map") })
+            FilterChip(outline, { outline = true; Store.outline = true; selection = null }, label = { Text("Outline") })
+            if (!outline) OutlinedButton({ picking = true }) { Text("Map of…") }
             if (root != null) TextButton({ root = null; Store.root = null; selection = null }) { Text("Everything") }
             AppMode.entries.forEach { m ->
                 FilterChip(mode == m, { mode = m; Store.mode = m; selection = null }, label = { Text(if (m == AppMode.THINK) "Think" else "Do") })
@@ -159,7 +177,9 @@ private fun Viewer(l: Loaded, dark: Boolean, setDark: (Boolean) -> Unit) {
             TextButton({ toggleFullScreen() }) { Text("Full screen") }
         }
         HorizontalDivider()
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        if (outline) Box(Modifier.weight(1f).fillMaxWidth()) {
+            IdeaOutline(l.data) { r -> root = r; Store.root = r; mode = AppMode.THINK; Store.mode = mode; outline = false; Store.outline = false; selection = null }
+        } else Box(Modifier.weight(1f).fillMaxWidth()) {
             if (state.nodes.isEmpty()) {
                 Message(if (root == null) "Nothing linked yet." else "Nothing to show in ${if (mode == AppMode.THINK) "Think" else "Do"}.")
             } else {
@@ -211,6 +231,7 @@ private fun ItemPanel(
             detail?.list?.takeIf { it.isNotEmpty() }?.let { list ->
                 list.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
             }
+            Pictures(l.data.images[ref].orEmpty())
             if (linked.isNotEmpty()) {
                 Text("Linked on this map", Modifier.padding(top = 10.dp), style = MaterialTheme.typography.labelLarge)
                 Text(linked.joinToString(" · ") { state.title(it) }, style = MaterialTheme.typography.bodySmall)

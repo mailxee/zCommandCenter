@@ -1990,6 +1990,57 @@ rows in the database, so they can be seen in the Files app and don't make the da
 - **Backups** (next build): the complete backup will carry the files in `images/`, and restoring will
   ask where to put them. Until then, restoring a workbook drops image rows (`BackupDao.deleteAll`).
 
+### 2.101 Copies on zwaheed.com: Phone only, Me and Public
+
+Decided with Zeeshan on 25 Dec 2026 (view only for now; editing from the website comes later). The
+idea maps and the Ideas outline can be read on his website, zwaheed.com: everything marked **Me**
+after he signs in (Cloudflare Access on `/private`), and what he marked **Public** for anyone.
+**Phone only** items never leave the phone. The Pi viewer (§2.94) still works, but ME Pi now sends
+to the website by default and to the Pi only if "Also send to the Pi" is on.
+
+- **Levels** (`domain/Visibility.kt`). `Visibility` is PHONE < ME < PUBLIC. `VisibilityRules`:
+  - plans, tasks, habits and schedule blocks are at most Me: never public;
+  - notes start at Me; people (public figures linked to ideas, his words), books and quotes start
+    Public; a chapter is always its book's;
+  - ideas and plans are trees: with no level of its own an item takes its parent's (Me at the top),
+    and nothing is wider than its parent, so narrowing a parent narrows all below it and widening
+    it widens what has no level of its own;
+  - a link is shown only when both its ends are shown.
+- **Storage** (database version 22, an automatic migration): `item_levels(itemType, itemId,
+  level)`, only levels chosen on purpose. Everything else follows the rules, so items from before
+  version 22 got their levels with nothing written: all ideas Me, notes and Do items Me, people,
+  books and quotes Public. Rows go with their item to the bin (`RecycleBin`), are removed with it
+  (`ItemCleanup.deleteLevelOf`) and by Delete everything or a workbook import (`BackupDao`); the
+  complete backup carries them like any table. The Excel workbook does not carry them yet.
+- **Never wider by accident** (`LevelRepository.pin`). Moving an idea or plan to another parent
+  (`IdeaRepository.save`/`moveUnder`, `PlanRepository.save`, `LinkRepository.setParent` from the
+  map) first gives it its present level as its own; deleting one first does that for the items
+  directly under it, which move up. So a move or a delete never makes anything more visible.
+  Rejected: working out levels with SQL triggers (hidden from the code, §2.4).
+- **Choosing** (`ui/common/Levels.kt`, `LevelSection`): a "Website" card under Tags on every item's
+  page: Phone only, Me, Public (Public missing for Do items), and "Same as above" for ideas and
+  plans; it applies at once and says what the item ends up as and why.
+- **The copies** (`data/web/WebFilter.kt`, `WebCopy.forSite`). The main app cuts the web snapshot
+  (§2.94) down itself, so nothing narrower than the level leaves the phone and the public copy never
+  holds private data for the browser to hide. `WebSnapshot.Data` gains `level` and `images` (file
+  names by item); old copies without them still read. `ShareProvider` serves `/site/me`,
+  `/site/public` (JSON) and `/site/<level>/<file name>` (that picture, at most 1200 px, refused
+  unless its item is shown at that level), to apps allowed in Data sharing as before.
+- **ME Pi 1.6** (`piapp/.../SiteUpload.kt`): after a change (or Send now), for each level it asks
+  the site which pictures it has, uploads the missing ones, then the copy; the site then drops
+  pictures the copy no longer names. The website and its upload key (six groups of four, made on
+  first start, shown with Copy) are in its Website section. Upload key = `UPLOAD_KEY` secret on the
+  Cloudflare Worker.
+- **Web viewer** (`web/`): reads `data/web.json` beside its page when the page has
+  `<meta name="me-source" content="site">` (else the Pi's `api/`), shows "Your copy" or "Public
+  copy", has **Map** and **Outline** (`web/Outline.kt`: the ideas tree as on the Ideas tab, with
+  search, open/close all; a row opens to its explanation, list, pictures and links, and "Its map"),
+  and shows an item's pictures (read from `data/pictures/`) in its panel.
+- **The website side** lives in mailxee/zWaheed: `worker/index.js` (uploads into R2 bucket
+  `zwaheed-me`; `/ideas/data/` public; `/private/ideas/data/` only on zwaheed.com with an Access
+  token), `site/ideas/` and `site/private/ideas/` (the pages), `site/me-app/` (this viewer's built
+  files, copied from `web/build/web-dist`). See its README.
+
 ---
 
 ## 3. Walkthrough: marking a habit done from the Habits tab

@@ -20,10 +20,15 @@ interface ItemCleanup {
     @Query("DELETE FROM images WHERE ownerType = :type AND ownerId = :id")
     suspend fun deleteImagesOf(type: ItemType, id: Long)
 
+    /** The level chosen for the item on the website (§2.101). */
+    @Query("DELETE FROM item_levels WHERE itemType = :type AND itemId = :id")
+    suspend fun deleteLevelOf(type: ItemType, id: Long)
+
     /** Call inside the item's delete transaction, before deleting its row. */
     suspend fun deleteRefs(type: ItemType, id: Long) {
         deleteLinksOf(type, id)
         deleteTagsOf(type, id)
         deleteImagesOf(type, id)
+        deleteLevelOf(type, id)
     }
 }

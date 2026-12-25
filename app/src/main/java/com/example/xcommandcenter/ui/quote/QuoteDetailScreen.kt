@@ -16,6 +16,7 @@ import com.example.xcommandcenter.ui.common.RemindersSection
 import com.example.xcommandcenter.ui.common.LinksInText
 import com.example.xcommandcenter.ui.common.PriorityField
 import com.example.xcommandcenter.ui.common.TagsSection
+import com.example.xcommandcenter.ui.common.LevelSection
 
 @Composable
 fun QuoteDetailScreen(
@@ -57,6 +58,7 @@ fun QuoteDetailScreen(
         PriorityField(quote.priority) { p -> viewModel.update { it.copy(priority = p) } }
         RemindersSection(viewModel)
         TagsSection(viewModel)
+        LevelSection(viewModel)
         LinkedItemsSection(viewModel, onOpen)
     }
 }

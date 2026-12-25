@@ -7,7 +7,7 @@ plugins {
 
 // The APK is named with the version ("MEPi-1.5-debug.apk").
 base {
-    archivesName = "MEPi-1.5"
+    archivesName = "MEPi-1.6"
 }
 
 android {
@@ -21,8 +21,8 @@ android {
         minSdk = 26
         // Android 15, as zCamera: newer targets need a "local network" permission before the Pi can connect to the phone.
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.5"
+        versionCode = 7
+        versionName = "1.6"
     }
 
     signingConfigs {

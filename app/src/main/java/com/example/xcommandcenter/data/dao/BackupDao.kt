@@ -125,10 +125,13 @@ interface BackupDao {
 
     @Query("DELETE FROM kept_findings") suspend fun deleteKeptFindings()
     @Query("DELETE FROM images") suspend fun deleteImages()
+    @Query("DELETE FROM item_levels") suspend fun deleteItemLevels()
 
     @Transaction
     suspend fun deleteAll() {
         deleteImages()
+        // Levels name items by id, which new data reuses for other items.
+        deleteItemLevels()
         deleteItemTags()
         deleteReminders()
         deleteTags()

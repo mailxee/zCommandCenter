@@ -195,6 +195,7 @@ class RecycleBin(
             add("item_tags", "type = ? AND itemId = ?", ref.type.name, ref.id)
             add("reminders", "itemType = ? AND itemId = ?", ref.type.name, ref.id)
             add("images", "ownerType = ? AND ownerId = ?", ref.type.name, ref.id)
+            add("item_levels", "itemType = ? AND itemId = ?", ref.type.name, ref.id)
         }
         rows["item_tags"]?.values?.map { it.getLong("tagId") }?.distinct()?.forEach { add("tags", "id = ?", it) }
         rows["links"]?.values?.mapNotNull { it.optLong("labelId", -1).takeIf { id -> id >= 0 && !it.isNull("labelId") } }?.distinct()?.forEach { add("link_labels", "id = ?", it) }
@@ -227,7 +228,7 @@ class RecycleBin(
     private val order = listOf(
         "tasks", "checklist_items", "habits", "habit_marks", "plans", "notes", "note_list_items", "books", "chapters", "quotes",
         "blocks", "people", "person_profiles", "person_items", "ideas", "idea_list_items", "link_labels", "tags", "item_tags", "links", "reminders",
-        "images",
+        "images", "item_levels",
     )
 
     private fun exists(sql: SupportSQLiteDatabase, table: String, id: Long): Boolean =

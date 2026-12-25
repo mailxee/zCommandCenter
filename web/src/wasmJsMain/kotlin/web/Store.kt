@@ -45,4 +45,14 @@ object Store {
     var detailed: Boolean
         get() = storageGet("detailed") == "1"
         set(v) = storageSet("detailed", if (v) "1" else null)
+
+    /** The ideas open in the outline (§2.101); null before any is opened. */
+    fun outlineOpen(): Set<Long>? = storageGet("outline-open")?.split(',')?.mapNotNull { it.toLongOrNull() }?.toSet()
+
+    fun setOutlineOpen(open: Set<Long>) = storageSet("outline-open", open.joinToString(","))
+
+    /** Whether the outline, not the map, is showing. */
+    var outline: Boolean
+        get() = storageGet("outline") == "1"
+        set(v) = storageSet("outline", if (v) "1" else null)
 }

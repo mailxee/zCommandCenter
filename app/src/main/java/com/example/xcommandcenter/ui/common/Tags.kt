@@ -108,6 +108,6 @@ private fun AddTagDialog(suggestions: List<TagEntity>, onAdd: (String) -> Unit, 
 }
 
 @Composable
-private fun Hint(text: String) {
+internal fun Hint(text: String) {
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

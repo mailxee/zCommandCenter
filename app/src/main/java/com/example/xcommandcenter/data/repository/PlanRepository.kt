@@ -10,7 +10,13 @@ import com.example.xcommandcenter.domain.PlanTree
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 
-class PlanRepository(private val dao: PlanDao, private val reminders: ReminderRepository, private val bin: RecycleBin? = null) {
+class PlanRepository(
+    private val dao: PlanDao,
+    private val reminders: ReminderRepository,
+    private val bin: RecycleBin? = null,
+    /** Keeps a moved plan, or the plans under a deleted one, from becoming wider on the website (§2.101). */
+    private val levels: LevelRepository? = null,
+) {
     fun observeAll(): Flow<List<PlanEntity>> = dao.observeAll()
 
     suspend fun get(id: Long): PlanEntity? = dao.get(id)
@@ -23,6 +29,7 @@ class PlanRepository(private val dao: PlanDao, private val reminders: ReminderRe
             val forbidden = PlanTree.subtreeIds(plan.id, all, { it.id }, { it.parentId })
             require(parentId !in forbidden) { "A plan cannot be moved under itself or its descendants" }
         }
+        if (plan.id != 0L && dao.get(plan.id)?.parentId != parentId) levels?.pin(listOf(ItemRef(ItemType.PLAN, plan.id)))
         return dao.saveDetails(plan)
     }
 
@@ -42,6 +49,7 @@ class PlanRepository(private val dao: PlanDao, private val reminders: ReminderRe
 
     /** Also removes the reminders of what was deleted. */
     suspend fun delete(id: Long) {
+        levels?.pinChildren(ItemRef(ItemType.PLAN, id))
         bin.keeping(ItemRef(ItemType.PLAN, id)) { dao.delete(id) }
         reminders.removeOrphans()
     }

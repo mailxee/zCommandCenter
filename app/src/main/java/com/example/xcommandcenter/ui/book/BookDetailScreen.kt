@@ -40,6 +40,7 @@ import com.example.xcommandcenter.ui.common.LinksInText
 import com.example.xcommandcenter.ui.common.PriorityField
 import com.example.xcommandcenter.ui.common.SectionTitle
 import com.example.xcommandcenter.ui.common.TagsSection
+import com.example.xcommandcenter.ui.common.LevelSection
 import com.example.xcommandcenter.ui.common.times
 import sh.calvin.reorderable.ReorderableColumn
 
@@ -87,6 +88,7 @@ fun BookDetailScreen(
         PriorityField(book.priority) { p -> viewModel.update { it.copy(priority = p) } }
         RemindersSection(viewModel)
         TagsSection(viewModel)
+        LevelSection(viewModel)
         LinkedItemsSection(viewModel, onOpen)
         val chapterLinks by viewModel.chapterLinks.collectAsStateWithLifecycle()
         if (chapterLinks.isNotEmpty()) {

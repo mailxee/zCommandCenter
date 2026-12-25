@@ -87,6 +87,13 @@ object WebSnapshot {
         val labels: List<LinkLabelEntity>,
         val explanations: Map<ItemRef, String>,
         val details: Map<ItemRef, ItemDetail>,
+        /**
+         * Who this copy is for (§2.101): "ME" or "PUBLIC" for the website's copies, null for the
+         * Pi's full copy. Only items at that level or wider are in it.
+         */
+        val level: String? = null,
+        /** Each item's pictures by file name, in order, for copies that carry them (§2.101). */
+        val images: Map<ItemRef, List<String>> = emptyMap(),
     )
 
     /** The map's settings, read from the snapshot as the phone reads them from its store. */
@@ -151,6 +158,8 @@ object WebSnapshot {
         }))
         put("explanations", JsonArray(d.explanations.map { (r, t) -> buildJsonArray { add(ref(r)); add(JsonPrimitive(t)) } }))
         put("details", JsonArray(d.details.map { (r, t) -> buildJsonArray { add(ref(r)); add(JsonPrimitive(t.explanation)); add(JsonArray(t.list.map(::JsonPrimitive))) } }))
+        d.level?.let { put("level", it) }
+        if (d.images.isNotEmpty()) put("images", JsonArray(d.images.map { (r, files) -> buildJsonArray { add(ref(r)); add(JsonArray(files.map(::JsonPrimitive))) } }))
     }.toString()
 
     /** Reads what [encode] wrote; throws [IllegalArgumentException] for anything else or a newer format. */
@@ -180,6 +189,8 @@ object WebSnapshot {
             labels = rows("labels").map { LinkLabelEntity(it[0].jsonPrimitive.long, text(it[1]), it[2].jsonPrimitive.content, text(it[3]), it[4].jsonPrimitive.int) },
             explanations = rows("explanations").associate { refOf(it[0]) to it[1].jsonPrimitive.content },
             details = rows("details").associate { refOf(it[0]) to ItemDetail(it[1].jsonPrimitive.content, it[2].jsonArray.map { l -> l.jsonPrimitive.content }) },
+            level = o["level"]?.jsonPrimitive?.contentOrNull,
+            images = rows("images").associate { refOf(it[0]) to it[1].jsonArray.map { f -> f.jsonPrimitive.content } },
         )
     }
 }

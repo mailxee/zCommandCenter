@@ -15,6 +15,12 @@ class PiTest {
     }
 
     @Test
+    fun theWebsiteKeyIsSixGroups() {
+        val k = PiSettings.newCode(groups = 6)
+        assertTrue(k, Regex("([a-z2-9]{4}-){5}[a-z2-9]{4}").matches(k))
+    }
+
+    @Test
     fun theInstallScriptPointsAtThePhoneWithTheCode() {
         val s = CodeServer.bootstrap("SRC=\"__SOURCE__\"\nexport ME_CODE=\"__CODE__\"", "http://192.168.1.5:8767", "abcd-efgh-jkmn")
         assertEquals("SRC=\"http://192.168.1.5:8767\"\nexport ME_CODE=\"abcd-efgh-jkmn\"", s)
@@ -47,5 +53,15 @@ class CodeServerTest {
         } finally {
             server.stop()
         }
+    }
+}
+
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
+class SiteUploadTest {
+    @Test
+    fun picturesAreReadFromTheCopy() {
+        val json = """{"format":1,"level":"PUBLIC","images":[[["IDEA",3],["idea-3-ab12cd.jpg","idea-3-ef34ab.jpg"]],[["PERSON",1],["person-1-0a0b0c.jpg"]]]}"""
+        assertEquals(setOf("idea-3-ab12cd.jpg", "idea-3-ef34ab.jpg", "person-1-0a0b0c.jpg"), SiteUpload.pictureNames(json))
+        assertEquals(emptySet<String>(), SiteUpload.pictureNames("""{"format":1}"""))
     }
 }

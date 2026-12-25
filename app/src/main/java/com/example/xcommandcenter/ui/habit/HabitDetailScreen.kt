@@ -37,6 +37,7 @@ import com.example.xcommandcenter.ui.common.PriorityField
 import com.example.xcommandcenter.ui.common.RecurrenceFields
 import com.example.xcommandcenter.ui.common.SectionTitle
 import com.example.xcommandcenter.ui.common.TagsSection
+import com.example.xcommandcenter.ui.common.LevelSection
 import com.example.xcommandcenter.ui.common.times
 import java.time.LocalDate
 
@@ -170,6 +171,7 @@ fun HabitDetailScreen(
         LinksInText(habit.notes)
         PriorityField(habit.priority) { p -> viewModel.update { it.copy(priority = p) } }
         TagsSection(viewModel)
+        LevelSection(viewModel)
         LinkedItemsSection(viewModel, onOpen)
     }
 }

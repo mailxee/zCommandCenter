@@ -24,6 +24,7 @@ import com.example.xcommandcenter.ui.common.PriorityField
 import com.example.xcommandcenter.ui.common.RecurrenceFields
 import com.example.xcommandcenter.ui.common.SectionTitle
 import com.example.xcommandcenter.ui.common.TagsSection
+import com.example.xcommandcenter.ui.common.LevelSection
 
 @Composable
 fun TaskDetailScreen(
@@ -60,6 +61,7 @@ fun TaskDetailScreen(
         )
         LinksInText(form.description)
         TagsSection(viewModel)
+        LevelSection(viewModel)
         LinkedItemsSection(viewModel, onOpen)
         ChecklistSection(viewModel)
         PriorityField(form.priority) { p -> viewModel.update { it.copy(priority = p) } }

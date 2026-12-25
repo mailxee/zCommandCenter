@@ -57,3 +57,29 @@ external fun printAddPage(png: String)
     });
 }""")
 external fun printPages(w: Double, h: Double)
+
+/** Where the copy comes from: "site" on zwaheed.com (a meta tag in its page), else the Pi. */
+@JsFun("() => { const m = document.querySelector('meta[name=me-source]'); return m ? m.content : 'pi'; }")
+external fun pageSource(): String
+
+/** Who the website's copy is for, from its page: "me" or "public" (§2.101). */
+@JsFun("() => { const m = document.querySelector('meta[name=me-level]'); return m ? m.content : ''; }")
+external fun pageLevel(): String
+
+/** [url]'s bytes as base64, or null when it isn't there; read in chunks so a big picture fits. */
+@JsFun("""(url) => fetch(url).then(r => r.ok ? r.arrayBuffer() : null).then(b => {
+    if (!b) return null;
+    const a = new Uint8Array(b); let s = '';
+    for (let i = 0; i < a.length; i += 8192) s += String.fromCharCode.apply(null, a.subarray(i, i + 8192));
+    return btoa(s);
+}).catch(() => null)""")
+external fun fetchBase64(url: String): kotlin.js.Promise<JsString?>
+
+/** [fetchBase64] as bytes. */
+@OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
+suspend fun fetchBytes(url: String): ByteArray? = runCatching {
+    fetchBase64(url).await<JsString?>()?.toString()?.let { kotlin.io.encoding.Base64.decode(it) }
+}.getOrNull()
+
+@JsFun("(s) => encodeURIComponent(s)")
+external fun encodeName(s: String): String

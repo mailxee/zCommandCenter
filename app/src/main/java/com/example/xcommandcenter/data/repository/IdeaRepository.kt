@@ -25,6 +25,8 @@ class IdeaRepository(
     /** For doing a change of several steps all or not at all; null in tests that build the repository alone. */
     private val database: RoomDatabase? = null,
     private val bin: RecycleBin? = null,
+    /** Keeps a moved idea, or the ideas under a deleted one, from becoming wider on the website (§2.101). */
+    private val levels: LevelRepository? = null,
 ) {
     fun observeAll(): Flow<List<IdeaEntity>> = dao.observeAll()
 
@@ -56,6 +58,7 @@ class IdeaRepository(
             val forbidden = PlanTree.subtreeIds(idea.id, dao.getAll(), { it.id }, { it.parentId })
             require(parentId !in forbidden) { "An idea can't go under itself or an idea below it" }
         }
+        if (idea.id != 0L && dao.get(idea.id)?.parentId != parentId) levels?.pin(listOf(ItemRef(ItemType.IDEA, idea.id)))
         val id = dao.save(idea)
         if (list != null) dao.replaceListItems(id, list)
         return id
@@ -65,6 +68,7 @@ class IdeaRepository(
     suspend fun moveUnder(id: Long, parentId: Long) {
         val forbidden = PlanTree.subtreeIds(id, dao.getAll(), { it.id }, { it.parentId })
         require(parentId !in forbidden) { "An idea can't go under itself or an idea below it" }
+        levels?.pin(listOf(ItemRef(ItemType.IDEA, id)))
         dao.setParent(id, parentId)
     }
 
@@ -72,6 +76,7 @@ class IdeaRepository(
 
     /** Also removes the reminders of what was deleted. */
     suspend fun delete(id: Long) {
+        levels?.pinChildren(ItemRef(ItemType.IDEA, id))
         bin.keeping(ItemRef(ItemType.IDEA, id)) { dao.delete(id) }
         reminders.removeOrphans()
     }

@@ -110,6 +110,27 @@ class ImageRepository(
         }
     }
 
+    /** Every image row, in each owner's order, for the website's copies (§2.101). */
+    suspend fun all(): List<ImageEntity> = dao.getAll().sortedWith(compareBy({ it.ownerType }, { it.ownerId }, { it.position }, { it.id }))
+
+    /**
+     * Image [fileName] as a smaller JPEG for the website (§2.101): at most [side] pixels on its
+     * longest side; null when the file isn't in the folder or can't be read.
+     */
+    suspend fun webJpeg(fileName: String, side: Int = WEB_SIDE): ByteArray? = withContext(Dispatchers.IO) {
+        val uri = uriOf(fileName) ?: return@withContext null
+        val bitmap = runCatching { decode(uri, side) }.getOrNull() ?: return@withContext null
+        val longest = max(bitmap.width, bitmap.height)
+        val scaled = if (longest > side) {
+            val f = side.toFloat() / longest
+            Bitmap.createScaledBitmap(bitmap, (bitmap.width * f).roundToInt().coerceAtLeast(1), (bitmap.height * f).roundToInt().coerceAtLeast(1), true)
+        } else bitmap
+        ByteArrayOutputStream().use { out ->
+            scaled.compress(Bitmap.CompressFormat.JPEG, WEB_QUALITY, out)
+            out.toByteArray()
+        }
+    }
+
     /** Every image file in the folder by name. */
     suspend fun files(): Map<String, Uri> = withContext(Dispatchers.IO) {
         index.withLock {
@@ -225,6 +246,10 @@ class ImageRepository(
         /** Pixels on a picture's longest side, once shrunk. */
         const val MAX_SIDE = 2000
         private const val QUALITY = 85
+
+        /** The website's pictures (§2.101): smaller, as they are sent over the phone's data. */
+        const val WEB_SIDE = 1200
+        private const val WEB_QUALITY = 80
 
         /** The names this app gives its images ("idea-12-a3f9c1.jpg"), possibly with " (1)" added. */
         val OURS = Regex("""^(${ItemType.entries.joinToString("|") { it.name.lowercase() }})-\d+-[0-9a-f]+( \(\d+\))?\.jpg$""")

@@ -41,6 +41,7 @@ import com.example.xcommandcenter.ui.common.LinksInText
 import com.example.xcommandcenter.ui.common.PriorityField
 import com.example.xcommandcenter.ui.common.SectionTitle
 import com.example.xcommandcenter.ui.common.TagsSection
+import com.example.xcommandcenter.ui.common.LevelSection
 import com.example.xcommandcenter.ui.common.clearListItemColors
 import com.example.xcommandcenter.ui.common.itemSpanStyle
 import com.example.xcommandcenter.ui.common.itemTextStyle
@@ -87,6 +88,7 @@ fun PlanDetailScreen(
         PriorityField(plan.priority) { p -> viewModel.update { it.copy(priority = p) } }
         RemindersSection(viewModel)
         TagsSection(viewModel)
+        LevelSection(viewModel)
         LinkedItemsSection(viewModel, onOpen)
         if (id != 0L) {
             Row(verticalAlignment = Alignment.CenterVertically) {

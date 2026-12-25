@@ -63,7 +63,7 @@ import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.util.Date
 
-/** Manage Everything Pi: sends Manage Everything's data to the Pi and installs the Pi's viewer. */
+/** Manage Everything Pi: sends Manage Everything's data to the website (and the Pi) and installs the Pi's viewer. */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -108,9 +108,28 @@ private fun Screen(settings: PiSettings) {
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text("Manage Everything Pi", style = MaterialTheme.typography.headlineSmall)
         Body(
-            "Keeps a read-only copy of Manage Everything on your Raspberry Pi, so you can view your idea maps and print them " +
-                "from a browser on a big screen. Manage Everything itself stays offline; this app does the sending.",
+            "Keeps read-only copies of Manage Everything on your website, so you can view your idea maps and outline from any " +
+                "browser: everything marked Me after you sign in, and what you marked Public for anyone. Phone-only items never " +
+                "leave the phone. Manage Everything itself stays offline; this app does the sending.",
         )
+
+        Section("Website")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Send to the website", Modifier.weight(1f))
+            Switch(s.toSite, { settings.setToSite(it) })
+        }
+        var site by remember { mutableStateOf(s.siteAddress) }
+        OutlinedTextField(
+            site, { site = it; settings.setSiteAddress(it) },
+            Modifier.fillMaxWidth().padding(top = 8.dp), label = { Text("Website") }, singleLine = true,
+        )
+        Command(s.siteKey, label = "Upload key")
+        Body("In Cloudflare, this key is the website's UPLOAD_KEY secret. Without it, the website takes no copies.")
+        Row(Modifier.padding(top = 4.dp)) {
+            OutlinedButton({ runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(s.siteAddress.trimEnd('/') + "/private/ideas/"))) } }) { Text("Open mine") }
+            Spacer(Modifier.width(8.dp))
+            OutlinedButton({ runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(s.siteAddress.trimEnd('/') + "/ideas/"))) } }) { Text("Open public") }
+        }
 
         Section("Sending")
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -122,6 +141,13 @@ private fun Screen(settings: PiSettings) {
                 settings.setEnabled(on)
                 if (on) SendWorker.now(context)
             })
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text("Also send to the Pi")
+                Body("The full copy, as before, to the viewer on the Pi at home.")
+            }
+            Switch(s.toPi, { settings.setToPi(it) })
         }
         var address by remember { mutableStateOf(s.address) }
         OutlinedTextField(
@@ -176,7 +202,7 @@ private fun Status(ok: Boolean, text: String) =
     Text(text, fontSize = 13.sp, color = if (ok) Good else if (text.endsWith("…")) Color.Unspecified else Bad, modifier = Modifier.padding(top = 6.dp))
 
 @Composable
-private fun Command(cmd: String) {
+private fun Command(cmd: String, label: String = "command") {
     val clip = LocalClipboard.current
     val scope = rememberCoroutineScope()
     var copied by remember(cmd) { mutableStateOf(false) }
@@ -185,7 +211,7 @@ private fun Command(cmd: String) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(cmd, Modifier.weight(1f).padding(vertical = 10.dp), color = Color(0xFFE8EEF6), fontFamily = FontFamily.Monospace, fontSize = 13.sp)
-        TextButton({ scope.launch { clip.setClipEntry(ClipEntry(ClipData.newPlainText("command", cmd))) }; copied = true }) { Text(if (copied) "Copied" else "Copy") }
+        TextButton({ scope.launch { clip.setClipEntry(ClipEntry(ClipData.newPlainText(label, cmd))) }; copied = true }) { Text(if (copied) "Copied" else "Copy") }
     }
 }
 

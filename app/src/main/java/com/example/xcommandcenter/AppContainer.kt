@@ -60,9 +60,11 @@ class AppContainer(context: Context) {
     val routePrefsRepository = RoutePrefsRepository(context)
     val modeRepository = ModeRepository(context)
     val mapPrefsRepository = MapPrefsRepository(context)
+    /** Who may see each item on the website (§2.101). */
+    val levelRepository = com.example.xcommandcenter.data.repository.LevelRepository(database.levelDao(), database.linkDao())
     val linkRepository = LinkRepository(
         database.linkDao(), routePrefsRepository.route, modeRepository.mode, modeRepository.tabModes,
-        routePrefsRepository.thinkRoute,
+        routePrefsRepository.thinkRoute, levelRepository,
     )
     val tagRepository = TagRepository(database.tagDao())
     val reminderPrefsRepository = ReminderPrefsRepository(context)
@@ -83,13 +85,13 @@ class AppContainer(context: Context) {
         tagRepository.removeByName(ItemRef(ItemType.TASK, id), TaskArchive.TAG)
     }
     val habitRepository = HabitRepository(database.habitDao(), reminderRepository, bin = recycleBin)
-    val planRepository = PlanRepository(database.planDao(), reminderRepository, bin = recycleBin)
+    val planRepository = PlanRepository(database.planDao(), reminderRepository, bin = recycleBin, levels = levelRepository)
     val noteRepository = NoteRepository(database.noteDao(), reminderRepository, bin = recycleBin)
     val bookRepository = BookRepository(database.bookDao(), reminderRepository, bin = recycleBin)
     val quoteRepository = QuoteRepository(database.quoteDao(), reminderRepository, bin = recycleBin)
     val blockRepository = BlockRepository(database.blockDao(), reminderRepository, bin = recycleBin)
     val personRepository = PersonRepository(database.personDao(), reminderRepository, bin = recycleBin)
-    val ideaRepository = IdeaRepository(database.ideaDao(), noteRepository, reminderRepository, database, bin = recycleBin)
+    val ideaRepository = IdeaRepository(database.ideaDao(), noteRepository, reminderRepository, database, bin = recycleBin, levels = levelRepository)
     val revisionPrefsRepository = RevisionPrefsRepository(context)
     val revisionRepository = RevisionRepository(database.revisionDao(), database.ideaDao(), database.noteDao(), revisionPrefsRepository)
     val glossaryRepository = GlossaryRepository(database.glossaryDao())
@@ -102,7 +104,7 @@ class AppContainer(context: Context) {
         context, database.backupDao(), reminderRepository, tabOrderRepository, itemStyleRepository, scheduleChoiceRepository, modeRepository,
     )
     val completeBackup = CompleteBackup(context, database, reminderRepository)
-    val webCopy = com.example.xcommandcenter.data.web.WebCopy(context, database.linkDao(), linkRepository, completeBackup)
+    val webCopy = com.example.xcommandcenter.data.web.WebCopy(context, database.linkDao(), linkRepository, completeBackup, levelRepository, imageRepository)
     val autoBackupRepository = AutoBackupRepository(context, backupRepository, completeBackup)
     val shareAccessRepository = ShareAccessRepository(context)
     val changeNotice = com.example.xcommandcenter.share.ChangeNotice(context, database, shareAccessRepository, applicationScope)

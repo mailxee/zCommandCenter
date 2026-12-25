@@ -13,6 +13,7 @@ import androidx.core.content.pm.PackageInfoCompat
 import com.example.xcommandcenter.XCommandCenterApp
 import com.example.xcommandcenter.data.db.AppDatabase
 import com.example.xcommandcenter.domain.ShareApp
+import com.example.xcommandcenter.domain.Visibility
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -66,23 +67,41 @@ class ShareProvider : ContentProvider() {
 
     /**
      * `/copy`: a complete backup with the web app's snapshot (§2.94), streamed as it is written,
-     * for the Manage Everything Pi app. Unlike the tables, it holds everything.
+     * for the Manage Everything Pi app to send to the Pi. Unlike the tables, it holds everything.
+     *
+     * `/site/me` and `/site/public`: the snapshot for the website's viewers at that level (§2.101),
+     * as JSON, holding only what they may see; `/site/<level>/<file name>` one of its pictures,
+     * smaller, refused unless it belongs to an item they may see.
      */
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         val context = requireNotNull(context)
-        require(uri.pathSegments.singleOrNull() == COPY && mode == "r") { "Only /$COPY opens, to read" }
+        require(mode == "r") { "Only reading" }
+        val segments = uri.pathSegments
+        val level = if (segments.firstOrNull() == SITE) SITE_LEVELS[segments.getOrNull(1)] ?: throw IllegalArgumentException("No such level") else null
+        require(segments == listOf(COPY) || (level != null && segments.size in 2..3)) { "Only /$COPY or /$SITE/<me|public>[/<picture>] opens" }
         checkCaller(context)
         val container = (context.applicationContext as XCommandCenterApp).container
+        val picture = segments.getOrNull(2)
         val (read, write) = ParcelFileDescriptor.createReliablePipe()
         Thread {
             ParcelFileDescriptor.AutoCloseOutputStream(write).use { out ->
-                runCatching { runBlocking { container.webCopy.write(out) } }.onFailure { write.closeWithError(it.message ?: "Couldn't make the copy") }
+                runCatching {
+                    runBlocking {
+                        when {
+                            level == null -> container.webCopy.write(out)
+                            picture == null -> container.webCopy.writeSite(level, out)
+                            else -> out.write(container.webCopy.sitePicture(level, picture) ?: throw java.io.FileNotFoundException("No such picture for this level"))
+                        }
+                    }
+                }.onFailure { write.closeWithError(it.message ?: "Couldn't make the copy") }
             }
         }.start()
         return read
     }
 
-    override fun getType(uri: Uri): String? = if (uri.pathSegments.singleOrNull() == COPY) "application/zip" else SharePath.of(uri)?.let { path ->
+    override fun getType(uri: Uri): String? = if (uri.pathSegments.singleOrNull() == COPY) "application/zip"
+    else if (uri.pathSegments.firstOrNull() == SITE) (if (uri.pathSegments.size == 3) "image/jpeg" else "application/json")
+    else SharePath.of(uri)?.let { path ->
         val kind = if (path == SharePath.META) "item" else "dir"
         "vnd.android.cursor.$kind/vnd.${uri.authority}.${path.path}"
     }
@@ -106,5 +125,11 @@ class ShareProvider : ContentProvider() {
 
         /** The path of the whole copy for the Raspberry Pi. */
         const val COPY = "copy"
+
+        /** The path of the website's copies (§2.101): `/site/me`, `/site/public` and their pictures. */
+        const val SITE = "site"
+
+        /** The levels the website's copies are made for, by their name in the path. */
+        val SITE_LEVELS = mapOf("me" to Visibility.ME, "public" to Visibility.PUBLIC)
     }
 }

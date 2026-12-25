@@ -54,6 +54,7 @@ import com.example.xcommandcenter.ui.common.LinksInText
 import com.example.xcommandcenter.ui.common.ListEditor
 import com.example.xcommandcenter.ui.common.PriorityField
 import com.example.xcommandcenter.ui.common.TagsSection
+import com.example.xcommandcenter.ui.common.LevelSection
 
 @Composable
 fun NoteDetailScreen(
@@ -114,6 +115,7 @@ fun NoteDetailScreen(
         RemindersSection(viewModel)
         ImagesSection(viewModel)
         TagsSection(viewModel)
+        LevelSection(viewModel)
         LinkedItemsSection(viewModel, onOpen)
         OutlinedButton(onClick = { choosingKind = true }) {
             Icon(painterResource(R.drawable.ic_idea), contentDescription = null, modifier = Modifier.size(18.dp))

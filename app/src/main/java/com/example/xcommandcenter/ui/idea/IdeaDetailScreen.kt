@@ -73,6 +73,7 @@ import com.example.xcommandcenter.ui.common.PriorityField
 import com.example.xcommandcenter.ui.common.RemindersSection
 import com.example.xcommandcenter.ui.common.SectionTitle
 import com.example.xcommandcenter.ui.common.TagsSection
+import com.example.xcommandcenter.ui.common.LevelSection
 import com.example.xcommandcenter.ui.common.clearListItemColors
 import com.example.xcommandcenter.ui.common.kindColor
 
@@ -222,6 +223,7 @@ fun IdeaDetailScreen(
         RemindersSection(viewModel)
         ImagesSection(viewModel)
         TagsSection(viewModel)
+        LevelSection(viewModel)
         LinkedItemsSection(viewModel, onOpen)
     }
 

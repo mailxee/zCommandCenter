@@ -41,6 +41,7 @@ import com.example.xcommandcenter.ui.common.ListEditor
 import com.example.xcommandcenter.ui.common.PriorityField
 import com.example.xcommandcenter.ui.common.RemindersSection
 import com.example.xcommandcenter.ui.common.TagsSection
+import com.example.xcommandcenter.ui.common.LevelSection
 import com.example.xcommandcenter.ui.common.tabAccent
 
 @Composable
@@ -99,6 +100,7 @@ fun PersonDetailScreen(
         RemindersSection(viewModel)
         ImagesSection(viewModel)
         TagsSection(viewModel)
+        LevelSection(viewModel)
         LinkedItemsSection(viewModel, onOpen)
     }
 }

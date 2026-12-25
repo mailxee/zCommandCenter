@@ -24,6 +24,14 @@ object Copy {
         return listOfNotNull(preferred?.takeIf { it in installed }) + (installed - setOfNotNull(preferred))
     }
 
+    /** Whether Manage Everything at [authority] lets this app read (its small `/meta` answer). */
+    fun allowed(context: Context, authority: String): Boolean = try {
+        context.contentResolver.query(Uri.parse("content://$authority/meta"), null, null, null, null)?.close()
+        true
+    } catch (_: SecurityException) {
+        false
+    }
+
     /** Copies Manage Everything's data to [file]; throws SecurityException until that app allows this one. */
     fun read(context: Context, authority: String, file: File) {
         val input = context.contentResolver.openInputStream(Uri.parse("content://$authority/copy"))

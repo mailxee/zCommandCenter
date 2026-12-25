@@ -23,6 +23,7 @@ import com.example.xcommandcenter.ui.common.LinkedItemsSection
 import com.example.xcommandcenter.ui.common.RemindersSection
 import com.example.xcommandcenter.ui.common.SectionTitle
 import com.example.xcommandcenter.ui.common.TagsSection
+import com.example.xcommandcenter.ui.common.LevelSection
 
 @Composable
 fun ChapterDetailScreen(
@@ -56,6 +57,7 @@ fun ChapterDetailScreen(
             modifier = Modifier.fillMaxWidth(),
         )
         TagsSection(viewModel)
+        LevelSection(viewModel)
         LinkedItemsSection(viewModel, onOpen)
         RemindersSection(viewModel)
         if (chapter != null) {

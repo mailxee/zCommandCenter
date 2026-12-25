@@ -26,6 +26,7 @@ import com.example.xcommandcenter.ui.common.LinkedItemsSection
 import com.example.xcommandcenter.ui.common.LinksInText
 import com.example.xcommandcenter.ui.common.RemindersSection
 import com.example.xcommandcenter.ui.common.TagsSection
+import com.example.xcommandcenter.ui.common.LevelSection
 import com.example.xcommandcenter.ui.common.TimePickerDialog
 import com.example.xcommandcenter.ui.common.minuteText
 
@@ -70,6 +71,7 @@ fun BlockDetailScreen(
         LinksInText(block.notes)
         RemindersSection(viewModel, blockStart = block.startMinute)
         TagsSection(viewModel)
+        LevelSection(viewModel)
         LinkedItemsSection(viewModel, onOpen)
     }
 }

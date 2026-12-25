@@ -42,6 +42,8 @@ class LinkRepository(
     /** Which mode shows each tab, to mark items from the other mode. */
     val tabModes: Flow<TabModes> = flowOf(TabModes()),
     private val thinkRoute: Flow<ThinkRoute> = flowOf(ThinkRoute()),
+    /** Keeps a moved idea or plan from becoming wider on the website (§2.101); null in tests. */
+    private val levels: LevelRepository? = null,
 ) {
 
     /**
@@ -189,6 +191,7 @@ class LinkRepository(
     /** Puts an idea or a plan under [parent] (same tab), or at the top level with null. */
     suspend fun setParent(ref: ItemRef, parent: ItemRef?) {
         require(parent == null || parent.type == ref.type) { "Only an idea under an idea, or a plan under a plan" }
+        levels?.pin(listOf(ref))
         when (ref.type) {
             ItemType.IDEA -> dao.setIdeaParent(ref.id, parent?.id)
             ItemType.PLAN -> dao.setPlanParent(ref.id, parent?.id)
