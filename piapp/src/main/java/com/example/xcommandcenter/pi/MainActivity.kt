@@ -113,6 +113,27 @@ private fun Screen(settings: PiSettings) {
                 "leave the phone. Manage Everything itself stays offline; this app does the sending.",
         )
 
+        // Send now first: it sends to every place switched on below, so it isn't tied to the Pi's buttons.
+        val sources = remember { Copy.sources(context, null) }
+        Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Button({ settings.recordResult(s.lastOk, "Sending…"); SendWorker.now(context) }) { Text("Send now") }
+            Spacer(Modifier.width(10.dp))
+            Body(
+                when {
+                    s.toSite && s.toPi -> "To the website and the Pi"
+                    s.toSite -> "To the website"
+                    s.toPi -> "To the Pi"
+                    else -> "Switch on the website or the Pi below"
+                },
+            )
+        }
+        if (sources.isEmpty()) {
+            Status(false, "Manage Everything isn't installed on this phone.")
+        } else if (s.lastResult.isNotEmpty()) {
+            Status(s.lastOk, s.lastResult + if (s.lastSent > 0) " · last copy ${when0(s.lastSent)}" else "")
+        }
+        Body("The first time you send, Manage Everything asks whether to allow this app: open it, then Settings › Data sharing, and allow ME Pi. Then send again.")
+
         Section("Website")
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Send to the website", Modifier.weight(1f))
@@ -125,11 +146,21 @@ private fun Screen(settings: PiSettings) {
         )
         Command(s.siteKey, label = "Upload key")
         Body("In Cloudflare, this key is the website's UPLOAD_KEY secret. Without it, the website takes no copies.")
+        var siteTest by remember { mutableStateOf<String?>(null) }
         Row(Modifier.padding(top = 4.dp)) {
+            OutlinedButton({
+                siteTest = "Checking…"
+                scope.launch {
+                    val (ok, text) = withContext(Dispatchers.IO) { SiteUpload.check(s.siteAddress, s.siteKey) }
+                    siteTest = if (ok) "✔ $text" else "✖ $text"
+                }
+            }) { Text("Test") }
+            Spacer(Modifier.width(8.dp))
             OutlinedButton({ runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(s.siteAddress.trimEnd('/') + "/private/ideas/"))) } }) { Text("Open mine") }
             Spacer(Modifier.width(8.dp))
             OutlinedButton({ runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(s.siteAddress.trimEnd('/') + "/ideas/"))) } }) { Text("Open public") }
         }
+        siteTest?.let { Status(it.startsWith("✔"), it) }
 
         Section("Sending")
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -142,7 +173,9 @@ private fun Screen(settings: PiSettings) {
                 if (on) SendWorker.now(context)
             })
         }
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+
+        Section("Pi")
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Also send to the Pi")
                 Body("The full copy, as before, to the viewer on the Pi at home.")
@@ -160,16 +193,7 @@ private fun Screen(settings: PiSettings) {
             Modifier.fillMaxWidth().padding(top = 8.dp), label = { Text("Upload code") }, singleLine = true,
             supportingText = { Text("The Pi only takes copies with this code. Installing from step 4 below sets it on the Pi.") },
         )
-        val sources = remember { Copy.sources(context, null) }
-        if (sources.isEmpty()) {
-            Status(false, "Manage Everything isn't installed on this phone.")
-        } else if (s.lastResult.isNotEmpty()) {
-            Status(s.lastOk, s.lastResult + if (s.lastSent > 0) " · last copy ${when0(s.lastSent)}" else "")
-        }
-        Body("The first time you send, Manage Everything asks whether to allow this app: open it, then Settings › Data sharing, and allow ME Pi. Then send again.")
         Row(Modifier.padding(top = 8.dp)) {
-            Button({ settings.recordResult(s.lastOk, "Sending…"); SendWorker.now(context) }) { Text("Send now") }
-            Spacer(Modifier.width(8.dp))
             OutlinedButton({
                 test = "Checking…"
                 scope.launch {
@@ -283,6 +307,6 @@ private fun Setup(context: Context, code: String, piAddress: String) {
         share.log?.let { Text(it, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp)) }
     }
     Step(5, "Check it's running") {
-        Body("At the end the installer prints the web address. Tap Test above (Tailscale on), then Send now, then Open.")
+        Body("At the end the installer prints the web address. Tap the Pi's Test above (Tailscale on), then Send now at the top, then Open.")
     }
 }

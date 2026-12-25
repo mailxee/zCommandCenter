@@ -5,9 +5,9 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-// The APK is named with the version ("MEPi-1.5-debug.apk").
+// The APK is named with the version ("MEPi-1.7-debug.apk").
 base {
-    archivesName = "MEPi-1.6"
+    archivesName = "MEPi-1.7"
 }
 
 android {
@@ -21,8 +21,8 @@ android {
         minSdk = 26
         // Android 15, as zCamera: newer targets need a "local network" permission before the Pi can connect to the phone.
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.6"
+        versionCode = 8
+        versionName = "1.7"
     }
 
     signingConfigs {

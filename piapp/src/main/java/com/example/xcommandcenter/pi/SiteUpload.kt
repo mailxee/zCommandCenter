@@ -58,6 +58,20 @@ object SiteUpload {
         return Result.Sent("Sent to the website: " + parts.joinToString(", "))
     }
 
+    /**
+     * Checks that [site] answers and takes [key], without sending anything: it asks for the Me copy's
+     * picture list, which needs the key. Returns whether it worked and a line to show.
+     */
+    fun check(site: String, key: String): Pair<Boolean, String> {
+        val base = site.trim().trimEnd('/')
+        if (!base.startsWith("https://")) return false to "The website's address must start with https://"
+        if (key.isBlank()) return false to "Type the website's upload key first."
+        return when (val r = request("GET", "$base/api/me-copies/me/pictures", key, null, null, check = true)) {
+            is Answer.Ok -> true to "The website answers and accepts your upload key."
+            is Answer.Problem -> false to r.message
+        }
+    }
+
     /** The picture names a copy lists under "images" (see WebSnapshot in Manage Everything). */
     fun pictureNames(json: String): Set<String> = runCatching {
         val rows = JSONObject(json).optJSONArray("images") ?: return emptySet()
@@ -74,7 +88,7 @@ object SiteUpload {
         }
     }
 
-    private fun request(method: String, url: String, key: String, body: ByteArray?, type: String?): Answer {
+    private fun request(method: String, url: String, key: String, body: ByteArray?, type: String?, check: Boolean = false): Answer {
         val c = try {
             URL(url).openConnection() as HttpURLConnection
         } catch (e: Exception) {
@@ -95,6 +109,11 @@ object SiteUpload {
             when (val status = c.responseCode) {
                 in 200..299 -> Answer.Ok(c.inputStream.use { it.readBytes() })
                 401, 403 -> Answer.Problem("The website refused the upload key. Check it matches the one in Cloudflare.", retry = false)
+                503 -> Answer.Problem("The website has no UPLOAD_KEY yet: add it in Cloudflare as a Secret.", retry = false)
+                404 -> Answer.Problem(
+                    if (check) "The website has no upload page yet: its latest deployment may not have finished." else "The website answered 404",
+                    retry = false,
+                )
                 else -> Answer.Problem("The website answered $status" + (errorText(c)?.let { ": $it" } ?: ""), retry = status >= 500)
             }
         } catch (e: IOException) {

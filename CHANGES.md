@@ -4,6 +4,21 @@ The design record is ARCHITECTURE.md (one section per decision, with the alterna
 This file says what changed, why, where things stand and how to build, so any Claude session
 (Claude Code, Claude desktop or Claude Duet) can take over.
 
+## 2026-12-25: ME Pi 1.7, Send now at the top and a website Test
+
+Made in Claude Duet, at Zeeshan's request ("Why not have a send now button for the website as well", then "Yes, next build").
+- Send now was already sending to every place switched on (website and/or Pi), but it sat under the Pi address beside the
+  Pi-only Test and Open, so it looked Pi-only. It now sits at the top, with a line saying where it sends, plus the result line.
+- New website Test button (Website section, beside Open mine / Open public): `SiteUpload.check` asks for the Me copy's
+  picture list with the upload key, so it sends nothing. 200: key accepted; 401/403: wrong key; 503: UPLOAD_KEY not set in
+  Cloudflare; 404: the site has no upload page yet (deployment not finished).
+- The Pi has its own section with its switch, address, code, Test and Open.
+- No separate per-place Send buttons: the switches already decide where a copy goes.
+- Still a debug build (`com.xeeshan.manage_everything.pi.debug`, repo debug key), so it updates ME Pi 1.6 but sits beside
+  any older full ME Pi (`com.xeeshan.manage_everything.pi`, signed with the private upload key). His choice of which to keep
+  is open.
+- Build: `bash gradlew :piapp:testDebugUnitTest :piapp:assembleDebug`; APK handed out as `MEPi-1.7.apk`. ME Pi tests pass.
+
 ## 2026-12-25: Manage Everything 1.15 and ME Pi 1.6, copies on zwaheed.com (ARCHITECTURE §2.101)
 
 Made in Claude Duet, at Zeeshan's request. View only: editing from the website is a later step.
