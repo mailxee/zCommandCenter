@@ -15,8 +15,11 @@ Made in Claude Duet, at Zeeshan's request ("Why not have a send now button for t
 - The Pi has its own section with its switch, address, code, Test and Open.
 - No separate per-place Send buttons: the switches already decide where a copy goes.
 - Still a debug build (`com.xeeshan.manage_everything.pi.debug`, repo debug key), so it updates ME Pi 1.6 but sits beside
-  any older full ME Pi (`com.xeeshan.manage_everything.pi`, signed with the private upload key). His choice of which to keep
-  is open.
+  any older full ME Pi (`com.xeeshan.manage_everything.pi`, signed with the private upload key).
+- Decision (Zeeshan, 25 Dec 2026, "Keep the new one"): the debug ME Pi (`com.xeeshan.manage_everything.pi.debug`, repo
+  debug key) is the one going forward. He uninstalls the old full ME Pi himself, allows the new one in Manage Everything's
+  Settings > Data sharing, and retypes the Pi address and code. Keep handing out debug ME Pi builds so each one installs
+  over the last; a release ME Pi would again install beside it.
 - Build: `bash gradlew :piapp:testDebugUnitTest :piapp:assembleDebug`; APK handed out as `MEPi-1.7.apk`. ME Pi tests pass.
 
 ## 2026-12-25: Manage Everything 1.15 and ME Pi 1.6, copies on zwaheed.com (ARCHITECTURE §2.101)
