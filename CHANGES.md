@@ -41,7 +41,7 @@ State:
   been tried on a phone either.
 - The website side is in mailxee/zWaheed (`worker/index.js`, `site/ideas/`, `site/private/ideas/`,
   `site/me-app/`); its README and CHANGES.md list the Cloudflare steps Zeeshan does once: make R2
-  bucket `zwaheed-me`, add the `UPLOAD_KEY` secret (the key ME Pi shows), Access on `/private`.
+  bucket `zwaheed-ideas`, add the `UPLOAD_KEY` secret (the key ME Pi shows), Access on `/private`.
 - The viewer's top bar has many buttons in one row; on a narrow phone screen some may not fit.
 
 Next (only on his word):

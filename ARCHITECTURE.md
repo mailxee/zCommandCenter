@@ -2037,7 +2037,7 @@ to the website by default and to the Pi only if "Also send to the Pi" is on.
   search, open/close all; a row opens to its explanation, list, pictures and links, and "Its map"),
   and shows an item's pictures (read from `data/pictures/`) in its panel.
 - **The website side** lives in mailxee/zWaheed: `worker/index.js` (uploads into R2 bucket
-  `zwaheed-me`; `/ideas/data/` public; `/private/ideas/data/` only on zwaheed.com with an Access
+  `zwaheed-ideas`; `/ideas/data/` public; `/private/ideas/data/` only on zwaheed.com with an Access
   token), `site/ideas/` and `site/private/ideas/` (the pages), `site/me-app/` (this viewer's built
   files, copied from `web/build/web-dist`). See its README.
 
