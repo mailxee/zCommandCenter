@@ -729,6 +729,8 @@ private fun KeepChoices(label: String, keep: Int, set: (Int) -> Unit) {
     }
 }
 
+private const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
+
 /** Desktop access (§2.103): on or off, the address to open on the computer, the pairing code and the paired browsers. */
 @Composable
 private fun DesktopSettings(viewModel: SettingsViewModel) {
@@ -737,6 +739,30 @@ private fun DesktopSettings(viewModel: SettingsViewModel) {
     val status by viewModel.desktopStatus.collectAsStateWithLifecycle()
     val code by viewModel.desktopCode.collectAsStateWithLifecycle()
     val browsers by viewModel.desktopBrowsers.collectAsStateWithLifecycle()
+    // From Android 17, Android drops what a computer sends to the app without the local network
+    // permission ("Nearby devices"), so it is asked for when the switch is turned on.
+    val needsPermission = Build.VERSION.SDK_INT >= 37
+    fun permitted() = !needsPermission ||
+        androidx.core.content.ContextCompat.checkSelfPermission(context, LOCAL_NETWORK) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    var allowed by remember { mutableStateOf(permitted()) }
+    var refused by remember { mutableStateOf(false) }
+    val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        allowed = granted
+        refused = !granted
+        if (granted) {
+            viewModel.setDesktopOn(true)
+            // A server already running (from before) needs a restart to be let through.
+            com.example.xcommandcenter.desktop.DesktopService.stop(context)
+            com.example.xcommandcenter.desktop.DesktopService.start(context)
+        }
+    }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        allowed = permitted()
+        onPauseOrDispose {}
+    }
+    val turn: (Boolean) -> Unit = { want ->
+        if (want && !permitted()) askPermission.launch(LOCAL_NETWORK) else viewModel.setDesktopOn(want)
+    }
     // The service follows the switch, also after the app was closed and reopened.
     LaunchedEffect(on) {
         if (on) com.example.xcommandcenter.desktop.DesktopService.start(context) else com.example.xcommandcenter.desktop.DesktopService.stop(context)
@@ -753,7 +779,24 @@ private fun DesktopSettings(viewModel: SettingsViewModel) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Switch(checked = on, onCheckedChange = viewModel::setDesktopOn)
+                Switch(checked = on, onCheckedChange = turn)
+            }
+            if (!allowed && (on || refused)) {
+                Text(
+                    "A computer can't reach the app until you allow Nearby devices for it. If Android doesn't ask, " +
+                        "open App info › Permissions › Nearby devices and choose Allow.",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { askPermission.launch(LOCAL_NETWORK) }) { Text("Allow") }
+                    OutlinedButton(onClick = {
+                        context.startActivity(
+                            android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                                .setData(android.net.Uri.fromParts("package", context.packageName, null)),
+                        )
+                    }) { Text("App info") }
+                }
             }
             if (on) {
                 val s = status

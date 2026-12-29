@@ -2089,6 +2089,9 @@ list. When the item being edited changes on the phone, the browser says so rathe
   browsers with when each was last used, and Remove. Every change also needs an `X-ME: 1` header, which a page
   from another site can't send. Only addresses on the local network are answered (`HttpServer.isLocal`). The
   pages carry a strict Content-Security-Policy, and item text is only ever put in the page as text.
+- **Permission.** From Android 17 (the app targets SDK 37), an app without `ACCESS_LOCAL_NETWORK` ("Nearby
+  devices") gets no local-network traffic: ping reaches the phone, but connections time out. Turning on the switch
+  asks for the permission, and Settings shows how to allow it when it is missing (1.18).
 - **Not in backups.** The `desktop_` settings are local to the phone (`CompleteBackup.isLocal`).
 - **No added libraries.** The server is a minimal HTTP/1.1 over `SSLServerSocket` (`HttpServer`: keep-alive,
   Content-Length bodies up to 16 MB, 8 threads). The certificate is written in DER by hand.

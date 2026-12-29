@@ -5,9 +5,9 @@ plugins {
     alias(libs.plugins.room)
 }
 
-// The version of the next build handed out; the APK is named with it ("zCommand-1.17-debug.apk").
+// The version of the next build handed out; the APK is named with it ("zCommand-1.18-debug.apk").
 // A release build may set VERSION_CODE instead (see RELEASING.md).
-val APP_VERSION = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 17
+val APP_VERSION = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 18
 
 base {
     archivesName = "zCommand-1.$APP_VERSION"

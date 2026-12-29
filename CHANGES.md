@@ -4,6 +4,13 @@ The design record is ARCHITECTURE.md (one section per decision, with the alterna
 This file says what changed, why, where things stand and how to build, so any Claude session
 (Claude Code, Claude desktop or Claude Duet) can take over.
 
+## 2026-12-30: Manage Everything 1.18, the local network permission for desktop access
+
+Tried on the phone, 1.17 started but a computer couldn't connect: ping answered, but TCP to port 8443 timed out.
+The app targets SDK 37, and Android 17 drops local-network traffic to an app that lacks `ACCESS_LOCAL_NETWORK`
+("Nearby devices"). Now the manifest declares the permission, and turning on the switch asks for it. Settings says
+so when the permission is missing, with Allow and App info buttons. After the permission is granted, the service is restarted.
+
 ## 2026-12-29: Manage Everything 1.17, desktop access step (a) (ARCHITECTURE §2.103)
 
 Made in Claude Code, at Zeeshan's request ("a web interface on a desktop to be able to edit the data in the app …
