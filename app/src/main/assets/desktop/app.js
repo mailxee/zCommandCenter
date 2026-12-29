@@ -19,6 +19,8 @@ const S = {
   online: true,
   showDone: load("showDone", true),
   folded: new Set(load("folded", [])),
+  drag: null,           // the idea or plan being dragged: { id, below: Set of ids under it }
+  schedView: null,      // the schedule shown on the Schedule tab
 };
 
 function load(key, fallback) {
@@ -144,6 +146,10 @@ function layout() {
     else if (!typing && e.key === "/") { e.preventDefault(); search.focus(); }
     else if (!typing && e.key === "n") { e.preventDefault(); openItem(S.tab, 0); }
     else if (e.key === "Escape" && document.activeElement === search) { search.value = ""; S.query = ""; renderList(); }
+    else if (!typing && e.altKey && e.key.startsWith("Arrow") && S.sel && S.sel.type === S.tab && (S.tab === "PLAN" || S.tab === "IDEA")) {
+      e.preventDefault();
+      keyMove(e.key.slice(5));
+    }
   });
   window.addEventListener("beforeunload", (e) => { if (dirty()) { e.preventDefault(); e.returnValue = ""; } });
 }
@@ -156,11 +162,19 @@ async function openTab(type) {
   await reloadList();
 }
 
+let listAsked = 0;
+
 async function reloadList() {
+  // Only the answer to the latest request is shown: an earlier one (another tab's, or older data) can arrive later.
+  const asked = ++listAsked;
+  const tab = S.tab;
   try {
-    S.list = await api("GET", "list/" + S.tab);
-    S.lists[S.tab] = S.list;
+    const list = await api("GET", "list/" + tab);
+    S.lists[tab] = list;
+    if (asked !== listAsked) return;
+    S.list = list;
   } catch (e) {
+    if (asked !== listAsked) return;
     if (e instanceof NeedsPairing) return showPairing();
     toast(e.message);
     return;
@@ -191,7 +205,8 @@ function matches(item) {
   return words.every((w) => text.includes(w));
 }
 
-function byOrder(a, b) { return (a.order - b.order) || (b.created - a.created); }
+// As the phone orders them: by their place, then by title.
+function byOrder(a, b) { return (a.order - b.order) || String(a.title).localeCompare(String(b.title), undefined, { sensitivity: "base" }); }
 
 function renderList() {
   const box = $(".list");
@@ -201,7 +216,9 @@ function renderList() {
   const bar = h("div", { class: "bar" },
     h("h2", {}, t.label),
     done && h("label", {}, h("input", { type: "checkbox", checked: S.showDone, onchange: (e) => { S.showDone = e.target.checked; keep("showDone", S.showDone); renderList(); } }), "Completed"),
-    h("button", { class: "primary", onclick: () => openItem(S.tab, 0) }, "+ New"));
+    (S.tab === "PLAN" || S.tab === "IDEA") && h("button", { class: "link", title: "Expand all", onclick: () => foldAll(false) }, "Expand"),
+    (S.tab === "PLAN" || S.tab === "IDEA") && h("button", { class: "link", title: "Collapse all", onclick: () => foldAll(true) }, "Collapse"),
+    h("button", { class: "primary", onclick: () => S.tab === "BLOCK" ? newBlock(9 * 60) : openItem(S.tab, 0) }, "+ New"));
   const rows = h("div", { class: "rows" });
   const items = S.list.items.filter((i) => S.showDone || !done || !i.completed);
   if (S.tab === "PLAN" || S.tab === "IDEA") tree(rows, items);
@@ -212,7 +229,13 @@ function renderList() {
     shown.forEach((i) => rows.append(row(S.tab, i, 0)));
   }
   if (!rows.children.length) rows.append(h("p", { class: "empty" }, S.query ? "Nothing matches." : "Nothing here yet."));
+  // A reload after a change keeps the place in the list.
+  const top = box.dataset.tab === S.tab ? box.scrollTop : null;
   box.replaceChildren(bar, rows);
+  if (top != null) box.scrollTop = top;
+  else if (S.tab === "BLOCK") { const first = rows.querySelector(".blk"); box.scrollTop = first ? Math.max(0, first.offsetTop - 40) : 6 * 60 * PX; }
+  else box.scrollTop = 0;
+  box.dataset.tab = S.tab;
 }
 
 function row(type, item, depth, opts = {}) {
@@ -225,6 +248,7 @@ function row(type, item, depth, opts = {}) {
     onclick: () => openItem(type, item.id),
   },
   opts.fold || (S.tab === "PLAN" || S.tab === "IDEA" ? h("span", { class: "fold" }) : null),
+  opts.handle,
   check && h("input", {
     type: "checkbox", checked: check.checked, title: check.negative ? "Missed today" : "Done",
     onclick: (e) => e.stopPropagation(),
@@ -234,7 +258,88 @@ function row(type, item, depth, opts = {}) {
     h("div", { class: "title" }, item.title || "Untitled"),
     lines.length > 0 && h("div", { class: "sub" }, lines[0]),
     (item.meta || []).length > 0 && h("div", { class: "meta" }, item.meta.join(" · ")),
-    (item.tags || []).length > 0 && h("div", {}, item.tags.map((t) => h("span", { class: "tag" }, "#" + t)))));
+    (item.tags || []).length > 0 && h("div", {}, item.tags.map((t) => h("span", { class: "tag" }, "#" + t)))),
+  opts.actions && h("div", { class: "acts" }, opts.actions));
+}
+
+// Dragging in the Plans and Ideas trees: the top or bottom of a row puts it before or after that row,
+// the middle puts it under that row, last. The phone's own rules apply (nothing goes under itself).
+function draggable(el, item, siblings, below) {
+  el.draggable = true;
+  el.addEventListener("dragstart", (e) => {
+    S.drag = { id: item.id, below };
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", String(item.id));
+    el.classList.add("dragging");
+  });
+  el.addEventListener("dragend", () => { S.drag = null; el.classList.remove("dragging"); clearDrop(); });
+  const zone = (e) => {
+    const r = el.getBoundingClientRect();
+    const y = (e.clientY - r.top) / r.height;
+    return y < 0.28 ? "before" : y > 0.72 ? "after" : "inside";
+  };
+  el.addEventListener("dragover", (e) => {
+    if (!S.drag || S.drag.below.has(item.id)) return;
+    e.preventDefault();
+    clearDrop();
+    el.classList.add("drop-" + zone(e));
+  });
+  el.addEventListener("dragleave", () => el.classList.remove("drop-before", "drop-after", "drop-inside"));
+  el.addEventListener("drop", (e) => {
+    e.preventDefault();
+    const drag = S.drag;
+    clearDrop();
+    if (!drag || drag.below.has(item.id)) return;
+    const where = zone(e);
+    if (where === "inside") {
+      S.folded.delete(S.tab + ":" + item.id);
+      keep("folded", [...S.folded]);
+      return moveTo(drag.id, item.id, null);
+    }
+    const i = siblings.findIndex((x) => x.id === item.id);
+    const before = where === "before" ? item.id : (siblings.slice(i + 1).find((x) => x.id !== drag.id) || {}).id || null;
+    moveTo(drag.id, item.parentId || null, before);
+  });
+}
+
+function clearDrop() {
+  document.querySelectorAll(".drop-before, .drop-after, .drop-inside").forEach((x) => x.classList.remove("drop-before", "drop-after", "drop-inside"));
+}
+
+async function moveTo(id, parentId, before) {
+  try { await api("POST", "move/" + S.tab + "/" + id, { parentId, before }); } catch (e) { toast(e.message); }
+  await reloadList();
+  if (S.sel && S.sel.type === S.tab && S.sel.id === id && !dirty()) await openItem(S.tab, id, true);
+}
+
+/** Alt+arrows on the open idea or plan: up and down among its siblings, right under the one above it, left out beside its parent. */
+function keyMove(dir) {
+  const items = S.list.items;
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const me = byId.get(S.sel.id);
+  if (!me) return;
+  const parentOf = (i) => (i.parentId && byId.has(i.parentId) ? i.parentId : null);
+  const siblings = items.filter((i) => parentOf(i) === parentOf(me)).sort(byOrder);
+  const at = siblings.findIndex((i) => i.id === me.id);
+  if (dir === "Up" && at > 0) moveTo(me.id, parentOf(me), siblings[at - 1].id);
+  else if (dir === "Down" && at < siblings.length - 1) moveTo(me.id, parentOf(me), (siblings[at + 2] || {}).id || null);
+  else if (dir === "Right" && at > 0) {
+    S.folded.delete(S.tab + ":" + siblings[at - 1].id);
+    moveTo(me.id, siblings[at - 1].id, null);
+  } else if (dir === "Left" && parentOf(me) != null) {
+    const parent = byId.get(parentOf(me));
+    const uncles = items.filter((i) => parentOf(i) === parentOf(parent)).sort(byOrder);
+    const p = uncles.findIndex((i) => i.id === parent.id);
+    moveTo(me.id, parentOf(parent), (uncles[p + 1] || {}).id || null);
+  }
+}
+
+function foldAll(collapse) {
+  const ids = new Set(S.list.items.map((i) => i.parentId).filter(Boolean));
+  for (const id of ids) { const key = S.tab + ":" + id; collapse ? S.folded.add(key) : S.folded.delete(key); }
+  if (S.tab === "PLAN") for (const i of S.list.items) if ((i.tasks || []).length || (i.habits || []).length) { const key = "PLAN:" + i.id; collapse ? S.folded.add(key) : S.folded.delete(key); }
+  keep("folded", [...S.folded]);
+  renderList();
 }
 
 function tree(rows, items) {
@@ -258,6 +363,13 @@ function tree(rows, items) {
       }
     }
   }
+  // Everything under an item (itself included): where it can't be dropped.
+  const under = (id) => {
+    const out = new Set([id]);
+    const stack = [id];
+    while (stack.length) for (const k of byParent.get(stack.pop()) || []) if (!out.has(k.id)) { out.add(k.id); stack.push(k.id); }
+    return out;
+  };
   const walk = (parent, depth) => {
     for (const i of byParent.get(parent) || []) {
       if (keepIds && !keepIds.has(i.id)) continue;
@@ -270,7 +382,14 @@ function tree(rows, items) {
         class: "fold", title: folded ? "Expand" : "Collapse",
         onclick: (e) => { e.stopPropagation(); folded ? S.folded.delete(key) : S.folded.add(key); keep("folded", [...S.folded]); renderList(); },
       }, hasKids ? (folded ? "▸" : "▾") : "");
-      rows.append(row(S.tab, i, depth, { fold }));
+      const actions = S.tab === "PLAN"
+        ? [h("button", { class: "icon", title: "Add a task to this plan", onclick: (e) => { e.stopPropagation(); newLinked("TASK", "PLAN:" + i.id, i.title); } }, "+ task"),
+          h("button", { class: "icon", title: "Add a plan under this one", onclick: (e) => { e.stopPropagation(); newChildPlan(i.id); } }, "+ plan")]
+        : [h("button", { class: "icon", title: "Add an idea under this one", onclick: (e) => { e.stopPropagation(); newChildIdea(i.id); } }, "+ under")];
+      const handle = !S.query && h("span", { class: "handle", title: "Drag to move (or Alt+arrows on the open one)" }, "⠿");
+      const el = row(S.tab, i, depth, { fold, actions, handle });
+      if (!S.query) draggable(el, i, byParent.get(parent), under(i.id));
+      rows.append(el);
       if (folded) continue;
       for (const t of tasks) rows.append(row("TASK", Object.assign({ check: { checked: t.completed } }, t), depth + 1, { child: true, fold: h("span", { class: "fold" }) }));
       for (const hb of habits) rows.append(row("HABIT", hb, depth + 1, { child: true, fold: h("span", { class: "fold" }) }));
@@ -280,16 +399,148 @@ function tree(rows, items) {
   walk(0, 0);
 }
 
-function clock(m) { return String(Math.floor(m / 60) % 24).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); }
+function clock(m) { return m === 24 * 60 ? "24:00" : String(Math.floor(m / 60) % 24).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); }
+const timeValue = (m) => String(Math.floor(m / 60) % 24).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+
+// The Schedule tab: one schedule at a time as a day, 0:00 to 24:00. Click an empty time to add a
+// block there; drag a block to move it, or its bottom edge to change its end (in steps of 5 minutes).
+const PX = 1.1; // pixels a minute
+const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 function schedule(rows, items) {
-  const schedules = (S.list.schedules || []).slice().sort((a, b) => (b.active - a.active));
-  for (const s of schedules) {
-    const blocks = items.filter((b) => b.scheduleId === s.id && matches(b)).sort((a, b) => a.start - b.start);
-    if (!blocks.length) continue;
-    rows.append(h("div", { class: "group" }, s.name + (s.active && schedules.length > 1 ? " · on show" : "")));
-    blocks.forEach((b) => rows.append(row("BLOCK", Object.assign({}, b, { lines: [clock(b.start) + " – " + clock(b.end)].concat(b.lines || []), meta: [] }), 0)));
+  const schedules = S.list.schedules || [];
+  if (!schedules.some((x) => x.id === S.schedView)) S.schedView = (schedules.find((x) => x.active) || schedules[0] || {}).id;
+  const sc = schedules.find((x) => x.id === S.schedView);
+  if (!sc) return;
+  const scheduleCall = async (action, body) => { await call("POST", "schedule/" + action, body); await reloadList(); };
+  rows.append(h("div", { class: "scheds" },
+    schedules.map((x) => h("button", { class: x.id === sc.id ? "on" : null, title: x.active ? "On show on the phone" : null, onclick: () => { S.schedView = x.id; renderList(); } },
+      x.name + (x.active ? " ★" : "")))));
+  rows.append(h("div", { class: "schedbar" },
+    sc.active ? h("span", { class: "meta" }, "On show on the phone")
+      : h("button", { onclick: () => scheduleCall("select", { id: sc.id }) }, "Show on the phone"),
+    h("label", { class: "meta" }, h("input", { type: "checkbox", checked: S.list.automatic, onchange: (e) => scheduleCall("automatic", { on: e.target.checked }) }), "Switch by weekday"),
+    h("span", { class: "spacer" }),
+    h("button", { class: "link", onclick: () => { const n = prompt("New schedule's name"); if (n) scheduleCall("create", { name: n }); } }, "New"),
+    h("button", { class: "link", onclick: () => { const n = prompt("Rename the schedule", sc.name); if (n) scheduleCall("rename", { id: sc.id, name: n }); } }, "Rename"),
+    h("button", { class: "link", onclick: () => { const n = prompt("Name of the copy", sc.name + " copy"); if (n) scheduleCall("duplicate", { id: sc.id, name: n }); } }, "Copy"),
+    schedules.length > 1 && h("button", { class: "link danger", onclick: () => { if (confirm("Delete the schedule " + sc.name + " and its blocks?")) { S.schedView = null; scheduleCall("delete", { id: sc.id }); } } }, "Delete")));
+  if (S.list.automatic) {
+    rows.append(h("div", { class: "days small" }, h("span", { class: "meta" }, "Used on"), DAYS.map((d, i) => h("button", {
+      class: (sc.days & (1 << i)) ? "on" : null,
+      onclick: () => scheduleCall("days", { id: sc.id, days: sc.days ^ (1 << i) }),
+    }, d))));
   }
+  const day = h("div", { class: "day", onclick: (e) => {
+    if (e.target !== day) return;
+    const m = Math.floor((e.offsetY / PX) / 15) * 15;
+    newBlock(Math.min(m, 23 * 60), sc.id);
+  } });
+  day.style.height = 24 * 60 * PX + "px";
+  for (let hr = 0; hr <= 24; hr++) {
+    const line = h("div", { class: "hour" }, h("span", {}, String(hr).padStart(2, "0") + ":00"));
+    line.style.top = hr * 60 * PX + "px";
+    day.append(line);
+  }
+  if (sc.active) {
+    const now = new Date();
+    const line = h("div", { class: "now" });
+    line.style.top = (now.getHours() * 60 + now.getMinutes()) * PX + "px";
+    day.append(line);
+  }
+  const blocks = items.filter((b) => b.scheduleId === sc.id).sort((a, b) => a.start - b.start || a.end - b.end);
+  // Blocks at the same time sit side by side.
+  const placed = [];
+  let cluster = [];
+  let clusterEnd = -1;
+  const flush = () => { const cols = Math.max(...cluster.map((x) => x.col)) + 1; cluster.forEach((x) => { x.cols = cols; }); cluster = []; };
+  for (const b of blocks) {
+    if (b.start >= clusterEnd && cluster.length) flush();
+    const used = new Set(cluster.filter((x) => x.b.end > b.start).map((x) => x.col));
+    let col = 0;
+    while (used.has(col)) col++;
+    const p = { b, col, cols: 1 };
+    cluster.push(p);
+    placed.push(p);
+    clusterEnd = Math.max(clusterEnd, b.end);
+  }
+  if (cluster.length) flush();
+  for (const p of placed) day.append(blockView(p));
+  rows.append(day);
+}
+
+function blockView({ b, col, cols }) {
+  const sel = S.sel && S.sel.type === "BLOCK" && S.sel.id === b.id;
+  const time = h("div", { class: "tm" }, clock(b.start) + " – " + clock(b.end));
+  const grip = h("div", { class: "grip", title: "Drag to change the end" });
+  const el = h("div", { class: ["blk", sel && "sel", !matches(b) && "faded"].filter(Boolean).join(" "), title: b.title },
+    h("div", { class: "t" }, b.title || "Untitled"), time,
+    (b.tags || []).length > 0 && h("div", { class: "tm" }, b.tags.map((t) => "#" + t).join(" ")), grip);
+  const place = (start, end) => {
+    el.style.top = start * PX + "px";
+    el.style.height = Math.max(14, (end - start) * PX - 2) + "px";
+    time.textContent = clock(start) + " – " + clock(end);
+  };
+  place(b.start, b.end);
+  el.style.left = "calc(52px + (100% - 56px) * " + col / cols + ")";
+  el.style.width = "calc((100% - 56px) / " + cols + " - 3px)";
+  el.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const resize = e.target === grip;
+    const y0 = e.clientY;
+    let start = b.start;
+    let end = b.end;
+    let moved = false;
+    el.setPointerCapture(e.pointerId);
+    const onMove = (ev) => {
+      const d = Math.round((ev.clientY - y0) / PX / 5) * 5;
+      if (Math.abs(ev.clientY - y0) > 3) moved = true;
+      if (resize) { start = b.start; end = Math.min(24 * 60, Math.max(b.start + 5, b.end + d)); }
+      else { const len = b.end - b.start; start = Math.min(24 * 60 - len, Math.max(0, b.start + d)); end = start + len; }
+      place(start, end);
+      el.classList.toggle("moving", moved);
+    };
+    const onUp = () => {
+      el.removeEventListener("pointermove", onMove);
+      el.removeEventListener("pointerup", onUp);
+      el.classList.remove("moving");
+      if (!moved) openItem("BLOCK", b.id);
+      else if (start !== b.start || end !== b.end) setBlockTimes(b.id, start, end);
+    };
+    el.addEventListener("pointermove", onMove);
+    el.addEventListener("pointerup", onUp);
+  });
+  return el;
+}
+
+/** Saves a block's new time from the timeline, keeping everything else about it (and any edit open in the editor). */
+async function setBlockTimes(id, start, end) {
+  try {
+    const item = await api("GET", "item/BLOCK/" + id);
+    await api("PUT", "item/BLOCK/" + id, { fields: Object.assign(item.fields, { startMinute: start, endMinute: end }) });
+    if (S.sel && S.sel.type === "BLOCK" && S.sel.id === id) {
+      if (dirty()) {
+        S.form.startMinute = start;
+        S.form.endMinute = end;
+        renderEditor();
+      } else await openItem("BLOCK", id, true);
+    }
+  } catch (e) { toast(e.message); }
+  await reloadList();
+}
+
+async function newBlock(start, scheduleId) {
+  if (!confirmLeave()) return;
+  await openItem("BLOCK", 0, true);
+  if (!S.form) return;
+  S.form.startMinute = start;
+  S.form.endMinute = Math.min(24 * 60, start + 60);
+  S.form.scheduleId = String(scheduleId || S.schedView || S.form.scheduleId);
+  S.clean = JSON.stringify(S.form);
+  renderEditor();
+  const title = document.querySelector(".editor input[type=text]");
+  if (title) title.focus();
 }
 
 async function tick(type, id, checked, all) {
@@ -387,7 +638,7 @@ function fieldView(f, redraw) {
         v && h("button", { class: "link", onclick: () => { set(null); redraw(); } }, "Clear")));
     case "time":
       return h("div", { class: "field" }, label, h("input", {
-        type: "time", value: v == null ? "" : clock(v),
+        type: "time", value: v == null ? "" : timeValue(v),
         onchange: (e) => { const [hh, mm] = e.target.value.split(":").map(Number); set(e.target.value ? hh * 60 + mm : null); },
       }));
     case "enum":
@@ -576,6 +827,14 @@ async function newLinked(type, linkTo, title) {
   await openItem(type, 0, true);
   S.linkTo = linkTo;
   S.linkToTitle = "“" + (title || "the plan") + "”";
+  renderEditor();
+}
+
+async function newChildIdea(parentId) {
+  if (!confirmLeave()) return;
+  await openItem("IDEA", 0, true);
+  S.form.parentId = parentId;
+  S.clean = JSON.stringify(S.form);
   renderEditor();
 }
 

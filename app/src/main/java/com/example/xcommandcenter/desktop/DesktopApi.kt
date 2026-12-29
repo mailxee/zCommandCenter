@@ -82,6 +82,9 @@ class DesktopApi(
                 val ref = ItemRef(type(parts[1]), parts[2].toLongOrNull() ?: throw Invalid("Bad id", 400))
                 itemAction(ref, parts.drop(3), r)
             }
+            parts.size == 3 && parts[0] == "move" && r.method == "POST" ->
+                ok(move(type(parts[1]), parts[2].toLongOrNull() ?: throw Invalid("Bad id", 400), body(r)))
+            parts.size == 2 && parts[0] == "schedule" && r.method == "POST" -> ok(schedule(parts[1], body(r)))
             parts.size >= 3 && parts[0] == "chapter" -> chapterAction(parts[1].toLongOrNull() ?: throw Invalid("Bad id", 400), parts[2], r)
             else -> throw Invalid("Not found", 404)
         }
@@ -187,7 +190,10 @@ class DesktopApi(
         val extra = JSONObject().put("items", items)
         if (type == ItemType.BLOCK) {
             val active = c.scheduleRepository.active.first()?.id
-            extra.put("schedules", JSONArray().apply { c.scheduleRepository.schedules.first().forEach { put(JSONObject().put("id", it.id).put("name", it.name).put("active", it.id == active)) } })
+            extra.put("automatic", c.scheduleRepository.choice.first().automatic)
+            extra.put("schedules", JSONArray().apply {
+                c.scheduleRepository.schedules.first().forEach { put(JSONObject().put("id", it.id).put("name", it.name).put("active", it.id == active).put("days", it.days)) }
+            })
         }
         if (type == ItemType.PLAN) {
             // The tasks and habits shown under the plans, by id.
@@ -478,6 +484,54 @@ class DesktopApi(
             }
             ItemType.HABIT -> c.itemCardSource.toggleHabitToday(ref.id)
             else -> throw Invalid("That can't be ticked")
+        }
+        return JSONObject().put("ok", true)
+    }
+
+    /**
+     * Puts idea or plan [id] under `parentId` (none: the top level), just before its sibling `before` (none: last),
+     * as dragging does on the phone. A move into its own subtree is refused by the repository.
+     */
+    private suspend fun move(type: ItemType, id: Long, b: JSONObject): JSONObject {
+        val parent = b.id("parentId")
+        val before = b.id("before")
+        fun place(siblings: List<Long>): List<Long> {
+            val rest = siblings.filter { it != id }
+            val at = before?.let { rest.indexOf(it) }?.takeIf { it >= 0 } ?: rest.size
+            return rest.take(at) + id + rest.drop(at)
+        }
+        when (type) {
+            ItemType.IDEA -> {
+                val idea = c.ideaRepository.get(id) ?: gone()
+                if (idea.parentId != parent) c.ideaRepository.save(idea.copy(parentId = parent))
+                c.ideaRepository.reorder(place(c.ideaRepository.observeAll().first().filter { it.parentId == parent }.map { it.id }))
+            }
+            ItemType.PLAN -> {
+                val plan = c.planRepository.get(id) ?: gone()
+                if (plan.parentId != parent) c.planRepository.save(plan.copy(parentId = parent))
+                c.planRepository.reorder(place(c.planRepository.observeAll().first().filter { it.parentId == parent }.map { it.id }))
+            }
+            else -> throw Invalid("Only ideas and plans are moved this way")
+        }
+        return JSONObject().put("ok", true)
+    }
+
+    /** The Schedule tab's schedules: which is on show, automatic switching by weekday, and adding, renaming, copying and deleting. */
+    private suspend fun schedule(action: String, b: JSONObject): JSONObject {
+        val s = c.scheduleRepository
+        val id = b.optLong("id")
+        val known = s.schedules.first()
+        fun exists() { if (known.none { it.id == id }) gone() }
+        fun name() = b.optString("name").trim().take(40).ifEmpty { throw Invalid("Name the schedule") }
+        when (action) {
+            "select" -> { exists(); s.select(id) }
+            "automatic" -> s.setAutomatic(b.optBoolean("on"))
+            "days" -> { exists(); s.setDays(id, b.optInt("days") and 0x7F) }
+            "create" -> s.create(name())
+            "rename" -> { exists(); s.rename(id, name()) }
+            "duplicate" -> { exists(); s.duplicate(id, name()) }
+            "delete" -> { exists(); if (known.size <= 1) throw Invalid("The last schedule can't be deleted"); s.delete(id) }
+            else -> throw Invalid("Not found", 404)
         }
         return JSONObject().put("ok", true)
     }

@@ -187,6 +187,58 @@ class DesktopApiTest {
         assertTrue("checklist" in taskFields && "recurrenceType" in taskFields)
     }
 
+    @Test
+    fun ideasAndPlansMoveAsDraggingDoes() {
+        fun idea(title: String, parent: Long? = null) =
+            json(call("PUT", "/api/item/IDEA/0", """{"fields":{"title":"$title"${if (parent != null) ",\"parentId\":$parent" else ""}}}""")).getLong("id")
+        val a = idea("A")
+        val b = idea("B")
+        val c1 = idea("C")
+        fun topOrder() = runBlocking { this@DesktopApiTest.c.ideaRepository.observeAll().first() }.filter { it.parentId == null && it.id in setOf(a, b, c1) }.map { it.id }
+        // C just before A, then A last.
+        call("POST", "/api/move/IDEA/$c1", """{"parentId":null,"before":$a}""")
+        assertEquals(topOrder().indexOf(a) - 1, topOrder().indexOf(c1))
+        call("POST", "/api/move/IDEA/$a", """{"parentId":null,"before":null}""")
+        assertEquals(a, topOrder().last())
+        // B under A, then A under B is refused: B is below A.
+        assertEquals(200, call("POST", "/api/move/IDEA/$b", """{"parentId":$a}""").status)
+        assertEquals(a, runBlocking { this@DesktopApiTest.c.ideaRepository.get(b)!!.parentId })
+        assertEquals(422, call("POST", "/api/move/IDEA/$a", """{"parentId":$b}""").status)
+        // Back to the top level.
+        call("POST", "/api/move/IDEA/$b", """{"parentId":null,"before":$c1}""")
+        assertNull(runBlocking { this@DesktopApiTest.c.ideaRepository.get(b)!!.parentId })
+
+        val p = runBlocking { this@DesktopApiTest.c.planRepository.save(PlanEntity(title = "P")) }
+        val q = runBlocking { this@DesktopApiTest.c.planRepository.save(PlanEntity(title = "Q")) }
+        call("POST", "/api/move/PLAN/$q", """{"parentId":$p}""")
+        assertEquals(p, runBlocking { this@DesktopApiTest.c.planRepository.get(q)!!.parentId })
+        assertEquals(422, call("POST", "/api/move/PLAN/$p", """{"parentId":$q}""").status)
+        assertEquals(422, call("POST", "/api/move/TASK/1", """{"parentId":null}""").status)
+    }
+
+    @Test
+    fun schedulesAreAddedShownSwitchedAndDeleted() {
+        fun schedules() = json(call("GET", "/api/list/BLOCK")).getJSONArray("schedules").objects()
+        val before = schedules().size
+        call("POST", "/api/schedule/create", """{"name":"Holiday"}""")
+        val holiday = schedules().single { it.getString("name") == "Holiday" }
+        // A new schedule is the one on show.
+        assertTrue(holiday.getBoolean("active"))
+        val other = schedules().first { it.getLong("id") != holiday.getLong("id") }.getLong("id")
+        call("POST", "/api/schedule/select", """{"id":$other}""")
+        assertTrue(schedules().single { it.getLong("id") == other }.getBoolean("active"))
+        call("POST", "/api/schedule/automatic", """{"on":true}""")
+        assertTrue(json(call("GET", "/api/list/BLOCK")).getBoolean("automatic"))
+        call("POST", "/api/schedule/days", """{"id":${holiday.getLong("id")},"days":96}""")
+        assertEquals(96, schedules().single { it.getString("name") == "Holiday" }.getInt("days"))
+        call("POST", "/api/schedule/rename", """{"id":${holiday.getLong("id")},"name":"Weekend 2"}""")
+        assertTrue(schedules().any { it.getString("name") == "Weekend 2" })
+        assertEquals(422, call("POST", "/api/schedule/rename", """{"id":${holiday.getLong("id")},"name":" "}""").status)
+        call("POST", "/api/schedule/delete", """{"id":${holiday.getLong("id")}}""")
+        assertEquals(before, schedules().size)
+        assertEquals(404, call("POST", "/api/schedule/select", """{"id":99999}""").status)
+    }
+
     private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
     private fun JSONArray.longs() = (0 until length()).map { getLong(it) }
 }

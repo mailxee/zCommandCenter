@@ -4,6 +4,18 @@ The design record is ARCHITECTURE.md (one section per decision, with the alterna
 This file says what changed, why, where things stand and how to build, so any Claude session
 (Claude Code, Claude desktop or Claude Duet) can take over.
 
+## 2026-12-30: Manage Everything 1.20, desktop access step (b) (ARCHITECTURE §2.103)
+
+Made in Claude Code, at Zeeshan's request ("Go ahead with desktop step (b)").
+- Ideas and Plans in the browser: drag rows to move them (before, after or under another). Alt+arrows move the open
+  one from the keyboard. Expand and Collapse for everything, and "+ task", "+ plan" and "+ under" on each row.
+- Schedule in the browser: the day as a timeline. Click an empty time to add a block, drag a block to move it, and
+  drag its bottom edge to change its end. Choose which schedule is on show, switch schedules by weekday, and add,
+  rename, copy or delete a schedule.
+- Fixed: switching tabs quickly could show the previous tab's list.
+- Tests: `DesktopApiTest` covers moves and schedules (384 tests pass). The pages were checked in Chromium against
+  the test server.
+
 ## 2026-12-30: Manage Everything 1.19, Settings in tabs and website levels in the workbook (ARCHITECTURE §2.104)
 
 Made in Claude Code, at Zeeshan's request ("The long settings menu needs to be split up into tabs", then "Yes, five

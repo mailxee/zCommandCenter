@@ -135,3 +135,37 @@ nav button.on { background: var(--accent-soft); color: var(--accent); font-weigh
 .chapter .count { color: var(--muted); font-size: 12px; min-width: 54px; }
 .actions { display: flex; gap: 8px; margin-top: 16px; }
 .toast { position: fixed; bottom: 18px; right: 18px; background: var(--text); color: var(--bg); padding: 8px 16px; border-radius: 8px; z-index: 10; }
+
+/* Moving ideas and plans in their trees (step b). */
+.row .handle { flex: none; width: 14px; color: var(--muted); cursor: grab; opacity: 0; line-height: 20px; user-select: none; }
+.row:hover .handle { opacity: .8; }
+.row.dragging { opacity: .45; }
+.row.drop-before { box-shadow: inset 0 3px 0 var(--accent); }
+.row.drop-after { box-shadow: inset 0 -3px 0 var(--accent); }
+.row.drop-inside { outline: 2px dashed var(--accent); outline-offset: -2px; background: var(--accent-soft); }
+.row .acts { display: none; gap: 2px; flex: none; align-self: center; }
+.row:hover .acts { display: flex; }
+.row .acts button { font-size: 12px; white-space: nowrap; }
+
+/* The Schedule tab as a day. */
+.scheds { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 4px 8px; }
+.scheds button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.schedbar { display: flex; align-items: center; gap: 8px; padding: 0 4px 8px; flex-wrap: wrap; }
+.schedbar label { display: flex; align-items: center; gap: 4px; }
+.schedbar .spacer { flex: 1; }
+.days.small { padding: 0 4px 8px; align-items: center; flex-wrap: wrap; }
+.days.small button { min-width: 38px; padding: 2px 6px; font-size: 12px; }
+.days.small .meta { margin-right: 4px; }
+button.link.danger { color: var(--danger); }
+.day { position: relative; margin: 4px 4px 20px; cursor: copy; }
+.day .hour { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); pointer-events: none; }
+.day .hour span { position: absolute; top: -8px; left: 0; width: 44px; font-size: 11px; color: var(--muted); background: var(--bg); }
+.day .now { position: absolute; left: 48px; right: 0; border-top: 2px solid var(--danger); pointer-events: none; z-index: 2; }
+.blk { position: absolute; background: var(--accent-soft); border-left: 3px solid var(--accent); border-radius: 6px; padding: 2px 6px; overflow: hidden; cursor: grab; font-size: 12.5px; z-index: 1; touch-action: none; }
+.blk:hover { filter: brightness(.97); }
+.blk.sel { outline: 2px solid var(--accent); }
+.blk.moving { cursor: grabbing; opacity: .85; z-index: 3; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+.blk.faded { opacity: .35; }
+.blk .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.blk .tm { color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; }
+.blk .grip { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; cursor: ns-resize; }

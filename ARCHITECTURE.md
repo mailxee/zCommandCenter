@@ -2101,6 +2101,20 @@ list. When the item being edited changes on the phone, the browser says so rathe
   added under a plan. Next: (b) moving ideas in the outline by dragging, and the plan tree and schedule views;
   (c) images, maps and revising.
 
+- **Step (b), 1.20:**
+  - Ideas and plans move by dragging a row. Dropping on the top or bottom of a row puts the item before or after
+    it; dropping on the middle puts it under it, last (`POST /api/move/<type>/<id>` with `parentId` and `before`).
+    The repositories still refuse a move into the item's own subtree.
+  - On the open idea or plan, Alt+arrows do the same from the keyboard: Up and Down move it among its siblings,
+    Right puts it under the one above, and Left takes it out beside its parent.
+  - The trees have Expand and Collapse for everything. A row has "+ task" and "+ plan" (plans) or "+ under" (ideas).
+  - The Schedule tab is a day from 0:00 to 24:00, one schedule at a time, with blocks at the same time side by
+    side. Clicking an empty time adds a block there. Dragging a block moves it, and dragging its bottom edge
+    changes its end, in steps of 5 minutes.
+  - The schedule bar has Show on the phone, Switch by weekday (with each schedule's days), New, Rename, Copy and
+    Delete (`POST /api/schedule/<action>`).
+  - Only the answer to the latest list request is shown, so switching tabs quickly can't show another tab's items.
+
 Rejected: a web app or a copy on a server (the user wants the phone's own data, at home); plain HTTP (the
 user asked for HTTPS); a library server such as Ktor or NanoHTTPD (more to keep up to date than the ~200-line server
 needed).
