@@ -49,6 +49,7 @@ class DesktopApi(
     cache: java.io.File = java.io.File(System.getProperty("java.io.tmpdir") ?: "."),
 ) {
     private val more = DesktopExtras(c, changedAt, asset, cache)
+    private val decisions = DesktopDecisions(c)
 
     class Invalid(message: String, val status: Int = 422) : Exception(message)
 
@@ -142,12 +143,12 @@ class DesktopApi(
 
     private suspend fun state(): JSONObject {
         val hidden = c.tabOrderRepository.hidden.first()
-        // Decisions come to the desktop in a later build; until then they are edited on the phone.
-        val tabs = c.tabOrderRepository.order.first().filter { it !in hidden && it != ItemType.DECISION }
+        val tabs = c.tabOrderRepository.order.first().filter { it !in hidden }
         return JSONObject()
             .put("version", version())
             .put("tabs", JSONArray().apply { tabs.forEach { put(JSONObject().put("type", it.name).put("label", it.tabLabel).put("singular", it.singular)) } })
             .put("schema", schema())
+            .put("decision", decisions.schema())
             .put("today", LocalDate.now().toString())
     }
 
@@ -209,7 +210,9 @@ class DesktopApi(
                 card(ItemRef(type, i.id), i.sortOrder, i.createdAt) { put("parentId", i.parentId); put("kind", i.kind.name); put("starred", i.starredAt != null) }
             }
             ItemType.CHAPTER -> throw Invalid("Chapters are listed with their book", 404)
-            ItemType.DECISION -> throw Invalid(PHONE_ONLY, 404)
+            ItemType.DECISION -> decisions.listExtras().forEach { (id, more) ->
+                card(ItemRef(type, id), more.getInt("order"), more.getLong("created")) { put("status", more.getString("status")); put("reviewDue", more.getBoolean("reviewDue")) }
+            }
         }
         val extra = JSONObject().put("items", items)
         if (type == ItemType.BLOCK) {
@@ -278,7 +281,7 @@ class DesktopApi(
         val id = ref.id
         val o = JSONObject()
         when (ref.type) {
-            ItemType.DECISION -> throw Invalid(PHONE_ONLY, 404)
+            ItemType.DECISION -> return decisions.fields(id)
             ItemType.TASK -> {
                 val t = if (id == 0L) TaskEntity(title = "") else c.taskRepository.get(id) ?: return null
                 o.put("title", t.title).put("description", t.description).put("dueDate", t.dueDate?.toString()).put("priority", t.priority.name)
@@ -343,7 +346,7 @@ class DesktopApi(
         val id = ref.id
         var warning: String? = null
         val saved: Long = when (ref.type) {
-            ItemType.DECISION -> throw Invalid(PHONE_ONLY, 404)
+            ItemType.DECISION -> decisions.save(id, f)
             ItemType.TASK -> {
                 val stored = if (id == 0L) TaskEntity(title = "") else c.taskRepository.get(id) ?: gone()
                 val title = f.text("title").ifBlank { throw Invalid("A title is required") }
@@ -498,6 +501,8 @@ class DesktopApi(
             action == "images" && r.method == "POST" && rest.size == 1 -> ok(more.addImage(ref, r.body))
             action == "images" && r.method == "DELETE" && rest.size == 2 -> ok(more.removeImage(ref, rest[1].toLongOrNull() ?: throw Invalid("Bad image", 400)))
             action == "revision" && r.method == "POST" -> ok(more.setRevision(ref, body(r)))
+            ref.type == ItemType.DECISION && action in setOf("decide", "reviewed", "revisit", "notes") ->
+                ok(decisions.action(ref.id, rest, r.method, if (r.method == "POST") body(r) else JSONObject()))
             action == "chapters" && r.method == "POST" && ref.type == ItemType.BOOK -> {
                 val title = body(r).optString("title").trim().ifEmpty { throw Invalid("Name the chapter") }
                 ok(JSONObject().put("id", c.bookRepository.addChapter(ref.id, title)))
@@ -667,7 +672,6 @@ class DesktopApi(
         if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
 
     companion object {
-        const val PHONE_ONLY = "Decisions are edited on the phone for now."
         const val COOKIE = "me_desktop"
         private const val DAY = 24 * 60
         private const val CSP = "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"

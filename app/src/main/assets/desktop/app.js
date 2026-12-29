@@ -22,6 +22,7 @@ const S = {
   drag: null,           // the idea or plan being dragged: { id, below: Set of ids under it }
   schedView: null,      // the schedule shown on the Schedule tab
   rv: null,             // the Revise view's reader: { mode: "review" | "read", ... }
+  decShown: load("decShown", "CURRENT"), // the Decisions tab's chip
 };
 
 function load(key, fallback) {
@@ -227,7 +228,11 @@ function renderList() {
     (S.tab === "PLAN" || S.tab === "IDEA") && h("button", { class: "link", title: "Collapse all", onclick: () => foldAll(true) }, "Collapse"),
     h("button", { class: "primary", onclick: () => S.tab === "BLOCK" ? newBlock(9 * 60) : openItem(S.tab, 0) }, "+ New"));
   const rows = h("div", { class: "rows" });
-  const items = S.list.items.filter((i) => S.showDone || !done || !i.completed);
+  let items = S.list.items.filter((i) => S.showDone || !done || !i.completed);
+  if (S.tab === "DECISION") {
+    rows.append(decisionChips(items));
+    items = items.filter(decisionShown);
+  }
   if (S.tab === "PLAN" || S.tab === "IDEA") tree(rows, items);
   else if (S.tab === "BLOCK") schedule(rows, items);
   else {
@@ -235,7 +240,7 @@ function renderList() {
     if (S.tab === "TASK") shown = shown.sort((a, b) => (a.completed - b.completed) || byOrder(a, b));
     shown.forEach((i) => rows.append(row(S.tab, i, 0)));
   }
-  if (!rows.children.length) rows.append(h("p", { class: "empty" }, S.query ? "Nothing matches." : "Nothing here yet."));
+  if (S.tab === "DECISION" ? !rows.querySelector(".row") : !rows.children.length) rows.append(h("p", { class: "empty" }, S.query ? "Nothing matches." : "Nothing here yet."));
   // A reload after a change keeps the place in the list.
   const top = box.dataset.tab === S.tab ? box.scrollTop : null;
   box.replaceChildren(bar, rows);
@@ -607,7 +612,8 @@ function renderEditor() {
   const fields = S.state.schema[type] || [];
   const form = h("div", {});
   const redraw = () => {
-    form.replaceChildren(...fields.filter(shown).map((f) => fieldView(f, redraw)));
+    if (type === "DECISION") form.replaceChildren(...decisionForm(redraw));
+    else form.replaceChildren(...fields.filter(shown).map((f) => fieldView(f, redraw)));
   };
   redraw();
   const saveBtn = h("button", { class: "primary", onclick: save }, "Save");
@@ -620,6 +626,7 @@ function renderEditor() {
     S.linkTo && id === 0 && h("div", { class: "banner" }, "It will be linked to " + S.linkToTitle + " when saved."),
     form,
     h("div", { class: "actions" }, saveBtn,
+      type === "DECISION" && decisionActions(id),
       id !== 0 && h("button", { class: "danger", onclick: remove }, "Delete")),
     id !== 0 && extras(type, id)].filter(Boolean));
 }
@@ -1062,4 +1069,216 @@ function readerKey(e) {
   if (e.key === "ArrowRight" && rv.next) { rv.next(); return true; }
   if (e.key === "ArrowLeft" && rv.prev) { rv.prev(); return true; }
   return false;
+}
+
+// Decisions (§2.107), as on the phone's page (§2.105): open, everything can be changed; once decided,
+// what was written is kept, and only the review date, the review, notes and priority change.
+const DECISION_CHIPS = [["CURRENT", "Current"], ["OPEN", "Open"], ["TO_REVIEW", "To review"], ["HISTORY", "History"], ["ALL", "All"]];
+
+function decisionShown(i) {
+  switch (S.decShown) {
+    case "OPEN": return i.status === "OPEN";
+    case "TO_REVIEW": return !!i.reviewDue;
+    case "HISTORY": return i.status === "REVIEWED" || i.status === "SUPERSEDED";
+    case "ALL": return true;
+    default: return i.status === "OPEN" || i.status === "DECIDED";
+  }
+}
+
+function decisionChips(items) {
+  const count = { OPEN: items.filter((i) => i.status === "OPEN").length, TO_REVIEW: items.filter((i) => i.reviewDue).length };
+  return h("div", { class: "days small" }, DECISION_CHIPS.map(([v, label]) => h("button", {
+    class: S.decShown === v ? "on" : null, type: "button",
+    onclick: () => { S.decShown = v; keep("decShown", v); renderList(); },
+  }, label + (count[v] ? " (" + count[v] + ")" : ""))));
+}
+
+const frozen = (f) => f.status !== "OPEN";
+const when = (ms) => ms ? new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
+
+function decisionTotals(f) {
+  const w = f.criteria.map((c) => c.weight);
+  const most = w.reduce((a, b) => a + b, 0) * S.state.decision.max;
+  return f.options.map((o, oi) => {
+    if (!w.length || !w.some((_, ci) => f.scores[oi + ":" + ci] != null)) return null;
+    return w.reduce((a, wt, ci) => a + wt * (f.scores[oi + ":" + ci] || 0), 0) / most;
+  });
+}
+
+function bestOf(totals) {
+  const top = Math.max(...totals.filter((t) => t != null));
+  const at = totals.map((t, i) => (t === top ? i : -1)).filter((i) => i >= 0);
+  return at.length === 1 ? at[0] : null;
+}
+
+// Scores are kept by option and criterion position, so taking one out moves the ones after it up.
+function dropScores(f, kind, at) {
+  const next = {};
+  for (const [k, v] of Object.entries(f.scores)) {
+    let [o, c] = k.split(":").map(Number);
+    if (kind === "o") { if (o === at) continue; if (o > at) o--; } else { if (c === at) continue; if (c > at) c--; }
+    next[o + ":" + c] = v;
+  }
+  f.scores = next;
+}
+
+function textField(f, key, label, rows, hint) {
+  const ta = h("textarea", { rows: rows || 3, placeholder: hint || null, oninput: (e) => { f[key] = e.target.value; } });
+  ta.value = f[key] || "";
+  return h("div", { class: "field" }, h("label", {}, label), ta);
+}
+
+function readOnly(label, text) {
+  return text && h("div", { class: "field" }, h("label", {}, label), h("div", { class: "kept" }, text));
+}
+
+function scale(value, onPick, min, max) {
+  const out = [];
+  for (let n = min; n <= max; n++) out.push(h("button", { type: "button", class: value === n ? "on" : null, onclick: () => onPick(n) }, String(n)));
+  return h("div", { class: "days small" }, out);
+}
+
+function decisionForm(redraw) {
+  const f = S.form;
+  const id = S.sel.id;
+  const out = [];
+  const history = [
+    f.revisits && h("div", { class: "meta" }, "Revisits ", h("a", { onclick: () => openItem("DECISION", f.revisits.id) }, f.revisits.question)),
+    ...(f.revisitedBy || []).map((r) => h("div", { class: "meta" }, r.status === "OPEN" ? "Being revisited in " : "Superseded by ",
+      h("a", { onclick: () => openItem("DECISION", r.id) }, r.question))),
+  ].filter(Boolean);
+  const priority = (S.state.schema.TASK || []).find((x) => x.key === "priority");
+
+  if (!frozen(f)) {
+    out.push(h("div", { class: "field" }, h("label", {}, "What are you deciding? *"),
+      h("input", { type: "text", value: f.question, oninput: (e) => { f.question = e.target.value; } })));
+    out.push(...history);
+    out.push(textField(f, "context", "Context: what led to this, what you know"));
+    out.push(h("div", { class: "field check" }, h("label", {},
+      h("input", { type: "checkbox", checked: f.reversible, onchange: (e) => { f.reversible = e.target.checked; redraw(); } }), "Easy to undo"),
+      h("div", { class: "meta" }, f.reversible ? "A two-way door: decide quickly, you can go back." : "A one-way door: hard to undo, so take your time.")));
+
+    const totals = decisionTotals(f);
+    const best = bestOf(totals);
+    const weighing = f.criteria.length > 0;
+    const opts = h("div", {});
+    f.options.forEach((o, oi) => {
+      const chosen = f.chosen === oi;
+      opts.append(h("div", { class: "option" + (chosen ? " chosen" : "") },
+        h("div", { class: "inline" },
+          h("input", { type: "text", placeholder: "Option " + (oi + 1), value: o.title, oninput: (e) => { o.title = e.target.value; } }),
+          h("button", { type: "button", class: chosen ? "primary" : null, onclick: () => { f.chosen = chosen ? -1 : oi; redraw(); } }, chosen ? "Chosen ✓" : "Choose"),
+          h("button", { class: "icon", title: "Remove", onclick: () => {
+            f.options.splice(oi, 1); dropScores(f, "o", oi);
+            if (f.chosen === oi) f.chosen = -1; else if (f.chosen > oi) f.chosen--;
+            redraw();
+          } }, "×")),
+        h("div", { class: "proscons" }, textField(o, "pros", "For", 2), textField(o, "cons", "Against", 2)),
+        weighing && f.criteria.map((c, ci) => h("div", { class: "inline score" },
+          h("span", { class: "meta" }, (c.title || "Criterion " + (ci + 1)) + " ×" + c.weight),
+          scale(f.scores[oi + ":" + ci], (n) => { const k = oi + ":" + ci; if (f.scores[k] === n) delete f.scores[k]; else f.scores[k] = n; redraw(); },
+            S.state.decision.min, S.state.decision.max))),
+        totals[oi] != null && h("div", { class: "meta" }, "Score " + Math.round(totals[oi] * 100) + "%" + (best === oi ? " · highest" : ""))));
+    });
+    out.push(h("div", { class: "section" }, h("h3", {}, "Options"), opts,
+      h("div", { class: "inline" },
+        h("button", { onclick: () => { f.options.push({ title: "", pros: "", cons: "" }); redraw(); } }, "+ Option"),
+        !weighing && h("button", { onclick: () => { f.criteria.push({ title: "", weight: 3 }); redraw(); } }, "Weigh on criteria")),
+      f.options.length === 2 && h("p", { class: "meta" }, "Only two options? Is there a third, or a way to do both?")));
+
+    if (weighing) {
+      out.push(h("div", { class: "section" }, h("h3", {}, "Criteria and how much each matters"),
+        f.criteria.map((c, ci) => h("div", { class: "inline crit" },
+          h("input", { type: "text", placeholder: "Criterion " + (ci + 1), value: c.title, oninput: (e) => { c.title = e.target.value; } }),
+          scale(c.weight, (n) => { c.weight = n; redraw(); }, S.state.decision.min, S.state.decision.max),
+          h("button", { class: "icon", title: "Remove", onclick: () => { f.criteria.splice(ci, 1); dropScores(f, "c", ci); redraw(); } }, "×"))),
+        h("button", { onclick: () => { f.criteria.push({ title: "", weight: 3 }); redraw(); } }, "+ Criterion")));
+    }
+
+    const prompts = S.state.decision.prompts.slice(0, f.reversible ? 2 : undefined);
+    out.push(h("div", { class: "section" }, h("h3", {}, "Think it through"), h("ul", { class: "prompts" }, prompts.map((p) => h("li", {}, p)))));
+
+    out.push(h("div", { class: "section" }, h("h3", {}, "The choice"),
+      textField(f, "reasons", "Why this option"),
+      textField(f, "expected", "What you expect to happen"),
+      h("div", { class: "field" }, h("label", {}, "How sure are you? " + (f.confidence == null ? "(not set)" : f.confidence + "%")),
+        h("div", { class: "inline" },
+          h("input", { type: "range", min: 0, max: 100, step: 5, value: f.confidence ?? 50, onchange: (e) => { f.confidence = Number(e.target.value); redraw(); } }),
+          f.confidence != null && h("button", { class: "link", onclick: () => { f.confidence = null; redraw(); } }, "Clear"))),
+      textField(f, "premortem", "Pre-mortem: it's a year from now and this went badly. Why?"),
+      h("div", { class: "field" }, h("label", {}, "Review on"), h("div", { class: "inline" },
+        h("input", { type: "date", value: f.reviewOn || "", onchange: (e) => { f.reviewOn = e.target.value || null; } })))));
+  } else {
+    const chosen = f.options[f.chosen];
+    out.push(h("h3", { class: "question" }, f.question));
+    out.push(...history);
+    out.push(h("div", { class: "banner" }, h("div", {},
+      h("div", {}, "Decided on " + when(f.decidedAt) + (f.status === "SUPERSEDED" ? " · superseded" : f.status === "REVIEWED" ? " · reviewed " + when(f.reviewedAt) : "")),
+      chosen && h("strong", {}, chosen.title),
+      h("div", { class: "meta" }, (f.reversible ? "Easy to undo" : "Hard to undo") + (f.confidence != null ? " · " + f.confidence + "% sure" : "")))));
+    out.push(readOnly("Context", f.context), readOnly("Why", f.reasons), readOnly("Expected", f.expected), readOnly("Pre-mortem", f.premortem));
+    const totals = decisionTotals(f);
+    out.push(h("div", { class: "field" }, h("label", {}, "Options weighed"), h("ul", { class: "prompts" }, f.options.map((o, oi) => h("li", {},
+      (oi === f.chosen ? "✓ " : "") + o.title + (totals[oi] != null ? " · " + Math.round(totals[oi] * 100) + "%" : ""),
+      (o.pros || o.cons) && h("div", { class: "meta" }, [o.pros && "For: " + o.pros, o.cons && "Against: " + o.cons].filter(Boolean).join(" · ")))))));
+    if (f.criteria.length) out.push(readOnly("Weighed on", f.criteria.map((c) => c.title + " ×" + c.weight).join(", ")));
+    if (f.status === "DECIDED") {
+      out.push(h("div", { class: "field" }, h("label", {}, "Review on (a reminder at 9:00 that day)"), h("div", { class: "inline" },
+        h("input", { type: "date", value: f.reviewOn || "", onchange: (e) => { f.reviewOn = e.target.value || null; } }))));
+    }
+    out.push(h("div", { class: "section" }, h("h3", {}, "Review"),
+      textField(f, "outcome", "What happened"),
+      h("div", { class: "field" }, h("label", {}, "Looking back, given what you knew then"),
+        h("div", { class: "days small" }, S.state.decision.verdicts.filter((v) => v.value !== "NONE").map((v) => h("button", {
+          type: "button", class: f.verdict === v.value ? "on" : null,
+          onclick: () => { f.verdict = f.verdict === v.value ? "NONE" : v.value; redraw(); },
+        }, v.label)))),
+      textField(f, "lessons", "Lessons")));
+    const add = h("input", {
+      type: "text", placeholder: "Add a note and press Enter",
+      onkeydown: async (e) => {
+        if (e.key !== "Enter" || !e.target.value.trim()) return;
+        if (await act("item/DECISION/" + id + "/notes", { text: e.target.value.trim() })) openItem("DECISION", id, true);
+      },
+    });
+    out.push(h("div", { class: "section" }, h("h3", {}, "Notes since"),
+      (f.notes || []).map((n) => h("div", { class: "line inline" }, h("span", { class: "meta" }, when(n.at)), h("span", {}, n.text),
+        h("button", { class: "icon", title: "Delete", onclick: async () => { if (confirm("Delete this note?") && await call("DELETE", "item/DECISION/" + id + "/notes/" + n.id)) openItem("DECISION", id, true); } }, "×"))),
+      h("div", { class: "picker" }, add)));
+  }
+  if (priority) out.push(fieldView(priority, redraw));
+  return out.filter(Boolean);
+}
+
+/** Decide, Mark as reviewed, + Task to act on it and Revisit, next to Save. */
+function decisionActions(id) {
+  const f = S.form;
+  // A button that saves the form first, as Decide and Mark as reviewed act on what was written.
+  const after = (label, path, ask) => h("button", {
+    onclick: async () => {
+      if (ask && !confirm(ask)) return;
+      try {
+        const saved = await api("PUT", "item/DECISION/" + id, { fields: f });
+        await api("POST", "item/DECISION/" + saved.id + "/" + path, {});
+        S.form = null;
+        await reloadList();
+        await openItem("DECISION", saved.id, true);
+        toast(path === "decide" ? "Decided. It's kept as it is now; add notes or review it later." : "Reviewed");
+      } catch (e) { toast(e.message); }
+    },
+  }, label);
+  if (!frozen(f)) {
+    return after("Decide", "decide", "Decide now? What you wrote is kept as it is from now on; to change your mind later, revisit it.");
+  }
+  return [
+    f.status === "DECIDED" && after("Mark as reviewed", "reviewed"),
+    id !== 0 && h("button", { onclick: () => newLinked("TASK", "DECISION:" + id, f.question) }, "+ Task to act on it"),
+    h("button", {
+      onclick: async () => {
+        if (!confirmLeave()) return;
+        const r = await act("item/DECISION/" + id + "/revisit", {});
+        if (r) { S.form = null; await reloadList(); await openItem("DECISION", r.id, true); toast("A new decision to decide again; the old one stays as it was."); }
+      },
+    }, "Revisit"),
+  ].filter(Boolean);
 }

@@ -4,6 +4,16 @@ The design record is ARCHITECTURE.md (one section per decision, with the alterna
 This file says what changed, why, where things stand and how to build, so any Claude session
 (Claude Code, Claude desktop or Claude Duet) can take over.
 
+## 2026-12-30: Manage Everything 1.24, decisions on the desktop pages (ARCHITECTURE §2.107)
+
+Made in Claude Code, at Zeeshan's request ("Now add decisions to the desktop pages").
+- The Decisions tab on the desktop pages, with the phone's chips; open decisions are edited in full (options,
+  For and Against, weighted criteria and scores, the choice, review date) and decided with Decide; decided ones
+  show what was written, and take the review, notes, Mark as reviewed, + Task to act on it and Revisit.
+- `desktop/DesktopDecisions.kt` (fields, saving by state, the actions); `decisionForm` in `app.js`.
+- Tests: a desktop API test from writing to revisiting. The page was checked in Chromium against a stand-in
+  for the phone (both states).
+
 ## 2026-12-30: Manage Everything 1.23, every task and habit under one plan (ARCHITECTURE §2.106)
 
 Made in Claude Code, at Zeeshan's request ("all tasks need to go under a plan or sub plan … get rid of the

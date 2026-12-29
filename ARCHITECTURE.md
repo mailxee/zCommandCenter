@@ -2198,7 +2198,7 @@ pre-mortem (Klein) and one-way/two-way doors.
   (Decisions after Ideas). Backups have the Decisions, Decision options/criteria/scores/notes
   sheets; a workbook without them keeps the decisions there are (not their links). The bin keeps
   all their rows. The website never gets them (`VisibilityRules` caps them at Phone only, and the
-  page has no Website section). The desktop pages leave them out until a later build.
+  page has no Website section). The desktop pages have them since 1.24 (§2.107).
 
 
 ### 2.106 Every task and habit under one plan
@@ -2235,6 +2235,28 @@ as they are.
   Tasks and Habits sections instead.
 - **Backups:** the Plans sheet has a "Default for" column ("Tasks without a plan", "Repeating tasks");
   a workbook without it gets its default plans found by name on import.
+
+
+### 2.107 Decisions on the desktop pages
+
+Zeeshan asked for it on 30 Dec 2026, completing what §2.105 left for later. The Decisions tab is on the
+desktop pages with the phone's chips (Current, Open, To review, History, All). The editor is drawn by
+`decisionForm` in `app.js`, not from the field schema, because a decision has nested parts and two states:
+
+- **Open:** question, context, Easy to undo (with the one-way or two-way door line), options with For
+  and Against and Choose, "Weigh on criteria" (a weight of 1–5 per criterion, a score of 1–5 per option and
+  criterion, and each option's percentage worked out as on the phone, `DecisionMatrix.totals`), the
+  prompts (2 for an easy-to-undo decision), why, expected, how sure (slider in steps of 5, Clear),
+  pre-mortem, review date, priority. **Decide** saves the form, then asks the phone to decide.
+- **Decided:** what was written shown as text; the review date (still changeable while decided), the
+  review (what happened, verdict, lessons), "Notes since", priority; **Mark as reviewed**, **+ Task to act
+  on it** (a new task linked to it) and **Revisit** (opens the new decision).
+- **On the phone** (`desktop/DesktopDecisions.kt`): `PUT item/DECISION/{id}` saves what the decision's
+  state allows (frozen fields sent anyway are ignored), leaving out blank options and criteria and
+  moving the choice and scores with them; `POST …/decide`, `…/reviewed`, `…/revisit`, `…/notes` and
+  `DELETE …/notes/{id}` do what the phone's buttons do, the 9:00 review reminder included. Scores travel as
+  `"option:criterion"` positions.
+- Decisions still never go to the website (§2.105).
 
 ---
 

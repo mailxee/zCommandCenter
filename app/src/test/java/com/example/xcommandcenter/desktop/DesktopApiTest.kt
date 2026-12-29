@@ -307,4 +307,40 @@ class DesktopApiTest {
 
     private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
     private fun JSONArray.longs() = (0 until length()).map { getLong(it) }
+
+    @Test
+    fun aDecisionIsWeighedDecidedReviewedAndRevisitedFromTheDesktop() {
+        assertTrue(json(call("GET", "/api/state")).getJSONArray("tabs").let { t -> (0 until t.length()).any { t.getJSONObject(it).getString("type") == "DECISION" } })
+        val fields = """{"fields":{"question":"Which laptop?","context":"Old one is slow","reversible":false,"priority":"HIGH",
+            "options":[{"title":"","pros":"","cons":""},{"title":"ThinkPad","pros":"Keyboard","cons":""},{"title":"MacBook","pros":"","cons":"Price"}],
+            "criteria":[{"title":"Cost","weight":5}],"scores":{"1:0":4,"2:0":2},"chosen":1,"reasons":"Better value","confidence":70,"reviewOn":"2030-01-10"}}"""
+        val id = json(call("PUT", "/api/item/DECISION/0", fields)).getLong("id")
+        var f = json(call("GET", "/api/item/DECISION/$id")).getJSONObject("fields")
+        assertEquals(2, f.getJSONArray("options").length())
+        assertEquals(0, f.getInt("chosen"))
+        assertEquals(4, f.getJSONObject("scores").getInt("0:0"))
+        assertEquals(1, json(call("GET", "/api/list/DECISION")).getJSONArray("items").let { a -> (0 until a.length()).count { a.getJSONObject(it).getLong("id") == id } })
+
+        assertEquals(200, call("POST", "/api/item/DECISION/$id/decide", "{}").status)
+        val ref = com.example.xcommandcenter.domain.ItemRef(com.example.xcommandcenter.domain.ItemType.DECISION, id)
+        assertEquals(1, runBlocking { c.reminderRepository.times(ref) }.size)
+        // Decided: what was written is kept, the review can be written.
+        call("PUT", "/api/item/DECISION/$id", """{"fields":{"question":"Changed","outcome":"Works well","verdict":"GOOD","options":[]}}""")
+        f = json(call("GET", "/api/item/DECISION/$id")).getJSONObject("fields")
+        assertEquals("Which laptop?", f.getString("question"))
+        assertEquals(2, f.getJSONArray("options").length())
+        assertEquals("GOOD", f.getString("verdict"))
+        assertEquals(200, call("POST", "/api/item/DECISION/$id/notes", """{"text":"Battery is fine"}""").status)
+        assertEquals(200, call("POST", "/api/item/DECISION/$id/reviewed", "{}").status)
+        f = json(call("GET", "/api/item/DECISION/$id")).getJSONObject("fields")
+        assertEquals("REVIEWED", f.getString("status"))
+        assertEquals(1, f.getJSONArray("notes").length())
+        assertEquals(0, runBlocking { c.reminderRepository.times(ref) }.size)
+
+        val again = json(call("POST", "/api/item/DECISION/$id/revisit", "{}")).getLong("id")
+        val revisit = json(call("GET", "/api/item/DECISION/$again")).getJSONObject("fields")
+        assertEquals("OPEN", revisit.getString("status"))
+        assertEquals(id, revisit.getJSONObject("revisits").getLong("id"))
+        assertEquals(422, call("POST", "/api/item/DECISION/$again/decide", "{}").status)
+    }
 }
