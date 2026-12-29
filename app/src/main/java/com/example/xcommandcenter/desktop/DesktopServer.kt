@@ -35,6 +35,7 @@ class DesktopServer(
     private var server: HttpServer? = null
     private var watching: Job? = null
     private val version = AtomicLong(System.currentTimeMillis())
+    private val changedAt = AtomicLong(System.currentTimeMillis())
 
     private val _status = MutableStateFlow(DesktopStatus())
     val status: StateFlow<DesktopStatus> = _status.asStateFlow()
@@ -47,11 +48,13 @@ class DesktopServer(
         }
         try {
             val ssl = SelfSignedCert.sslContext(access.keyStore())
-            val api = DesktopApi(container, access, { version.get() }) { name ->
-                runCatching { context.assets.open("desktop/$name").use { it.readBytes() } }.getOrNull()
-            }
+            val api = DesktopApi(
+                container, access, { version.get() },
+                { name -> runCatching { context.assets.open("desktop/$name").use { it.readBytes() } }.getOrNull() },
+                { changedAt.get() }, context.cacheDir,
+            )
             server = HttpServer(DesktopAccess.PORT, ssl, api::handle).also { it.start() }
-            watching = scope.launch { changes().collect { version.incrementAndGet() } }
+            watching = scope.launch { changes().collect { version.incrementAndGet(); changedAt.set(System.currentTimeMillis()) } }
             _status.value = DesktopStatus(true, access.address())
         } catch (e: Exception) {
             server = null

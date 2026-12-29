@@ -2115,6 +2115,25 @@ list. When the item being edited changes on the phone, the browser says so rathe
     Delete (`POST /api/schedule/<action>`).
   - Only the answer to the latest list request is shown, so switching tabs quickly can't show another tab's items.
 
+- **Step (c), 1.21** (`DesktopExtras`):
+  - **Images:** a person's, idea's or note's page shows its images. Click one for a full view (← and → step
+    through them); × moves it to the recycle bin. Pictures are added by dropping files, pasting, or choosing
+    files. The phone shrinks them as for a photo (`ImageRepository.add` on a temporary file), into the images
+    folder, which must have been chosen on the phone first. `GET /api/image/<name>?size=` serves only files
+    that an item or the bin names.
+  - **Revising:** an idea or note page has Add to revision (for an idea, with the ideas under it, or not) and
+    Remove. A Revise entry after the tabs shows today's review, the new-a-day choice and each set. A review shows
+    the title until Space or Show answer, then the ratings with their gaps; keys 1 to 4 rate, and Again comes
+    back at the end. Read goes through a set in reading order (← and →, the path above, and the ideas under it).
+  - **Map:** "Map ↗" opens the website's viewer (web/), which shares the phone's map code, in a new tab at
+    `/map/`. Its built files are copied into `assets/desktop/map/` from `web/build/web-dist/`, the same files as
+    zwaheed.com's `site/me-app/`. Its page has no `me-source` tag, so it reads `api/web.json` (the phone's
+    `WebCopy.snapshot()`, everything, as on the Pi) and `api/status` (when the data last changed), with the
+    pairing cookie. Its policy is the website's: WebAssembly, and the page's one import map by hash. It is view
+    only. The APK grows by about 5 MB. Chose this over a simpler map drawn in the desktop page (Zeeshan, 30 Dec:
+    "Reuse the website viewer").
+  - After a change to web/, rebuild (`:web:webDist`, which needs `wasm-opt`) and copy the files into both places.
+
 Rejected: a web app or a copy on a server (the user wants the phone's own data, at home); plain HTTP (the
 user asked for HTTPS); a library server such as Ktor or NanoHTTPD (more to keep up to date than the ~200-line server
 needed).

@@ -27,7 +27,7 @@ import org.robolectric.annotation.Config
 class DesktopApiTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val c = (context as XCommandCenterApp).container
-    private val api = DesktopApi(c, c.desktopAccess, { 1L }) { name -> runCatching { context.assets.open("desktop/$name").use { it.readBytes() } }.getOrNull() }
+    private val api = DesktopApi(c, c.desktopAccess, { 1L }, asset = { name -> runCatching { context.assets.open("desktop/$name").use { it.readBytes() } }.getOrNull() })
     private var cookie = ""
 
     private fun call(method: String, path: String, body: String? = null, xme: Boolean = true, query: Map<String, String> = emptyMap()): Response {
@@ -237,6 +237,72 @@ class DesktopApiTest {
         call("POST", "/api/schedule/delete", """{"id":${holiday.getLong("id")}}""")
         assertEquals(before, schedules().size)
         assertEquals(404, call("POST", "/api/schedule/select", """{"id":99999}""").status)
+    }
+
+    @Test
+    fun imagesAreListedAndPutInTheBinButOnlyAddedWithAFolder() {
+        val idea = json(call("PUT", "/api/item/IDEA/0", """{"fields":{"title":"With a picture"}}""")).getLong("id")
+        val name = "idea-$idea-00aa11.jpg"
+        val imageId = runBlocking {
+            c.imageRepository.insertRow(com.example.xcommandcenter.data.entity.ImageEntity(ownerType = ItemType.IDEA, ownerId = idea, fileName = name, createdAt = 0))
+        }
+        val images = json(call("GET", "/api/item/IDEA/$idea")).getJSONObject("images")
+        assertEquals(false, images.getBoolean("folder"))
+        assertEquals(name, images.getJSONArray("list").getJSONObject(0).getString("name"))
+        // No folder chosen: nothing can be added, and a file no item names is never served.
+        val add = api.handle(Request("POST", "/api/item/IDEA/$idea/images", emptyMap(), mapOf("cookie" to cookie, "x-me" to "1"), byteArrayOf(1, 2, 3), null))
+        assertEquals(422, add.status)
+        assertTrue(json(add).getString("error").contains("images folder"))
+        assertEquals(404, call("GET", "/api/image/idea-999-00bb22.jpg").status)
+        assertEquals(404, call("GET", "/api/image/..%2Fsecret").status)
+        // Tasks have no images.
+        assertTrue(json(call("GET", "/api/item/TASK/0")).isNull("images"))
+        assertEquals(200, call("DELETE", "/api/item/IDEA/$idea/images/$imageId").status)
+        assertTrue(runBlocking { c.imageRepository.observeFor(ItemRef(ItemType.IDEA, idea)).first().isEmpty() })
+    }
+
+    @Test
+    fun anIdeaIsRevisedFromTheDesktop() {
+        val top = json(call("PUT", "/api/item/IDEA/0", """{"fields":{"title":"Revise me","body":"Why it matters"}}""")).getLong("id")
+        json(call("PUT", "/api/item/IDEA/0", """{"fields":{"title":"A point under it","parentId":$top}}"""))
+        val before = json(call("GET", "/api/item/IDEA/$top")).getJSONObject("revision")
+        assertTrue(before.isNull("set"))
+        assertEquals(2, before.getInt("countBelow"))
+        call("POST", "/api/item/IDEA/$top/revision", """{"on":true,"below":true}""")
+        val home = json(call("GET", "/api/revise"))
+        val set = home.getJSONArray("sets").objects().single { it.getLong("itemId") == top }
+        assertEquals(2, set.getInt("count"))
+        val tree = json(call("GET", "/api/revise/set/${set.getLong("id")}"))
+        assertEquals(2, tree.getJSONArray("order").length())
+        val queue = json(call("GET", "/api/revise/queue")).getJSONArray("cards").objects()
+        val card = queue.first { it.getString("title") == "Revise me" }
+        assertEquals("Why it matters", card.getString("body"))
+        assertTrue(card.getJSONObject("preview").has("GOOD"))
+        assertEquals(200, call("POST", "/api/revise/rate", """{"type":"IDEA","id":$top,"rating":"GOOD"}""").status)
+        assertEquals(1, json(call("GET", "/api/revise")).getJSONObject("today").getInt("reviewed"))
+        assertEquals(422, call("POST", "/api/revise/perday", """{"n":7}""").status)
+        call("POST", "/api/item/IDEA/$top/revision", """{"on":false}""")
+        assertTrue(json(call("GET", "/api/revise")).getJSONArray("sets").objects().none { it.getLong("itemId") == top })
+    }
+
+    @Test
+    fun theMapIsTheWebsitesViewerWithThePhonesCopy() {
+        val page = call("GET", "/map/")
+        assertEquals(200, page.status)
+        val html = page.body.decodeToString()
+        assertTrue(html.contains("manage-everything.mjs"))
+        // The policy allows exactly the page's import map.
+        val importMap = Regex("""<script type="importmap">(.*?)</script>""").find(html)!!.groupValues[1]
+        val hash = java.util.Base64.getEncoder().encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(importMap.toByteArray()))
+        assertTrue(page.headers.getValue("Content-Security-Policy").contains("'sha256-$hash'"))
+        assertEquals("application/wasm", call("GET", "/map/manage-everything.wasm").type)
+        assertEquals(302, call("GET", "/map").status)
+        val data = call("GET", "/map/api/web.json")
+        assertEquals(200, data.status)
+        assertTrue(JSONObject(data.body.decodeToString()).has("ideas"))
+        assertTrue(json(call("GET", "/map/api/status")).has("received"))
+        cookie = ""
+        assertEquals(401, call("GET", "/map/api/web.json").status)
     }
 
     private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }

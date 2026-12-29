@@ -1,0 +1,4 @@
+/* Manage Everything's viewer fills the window; it draws everything itself. */
+html, body { margin: 0; height: 100%; background: #fff; }
+body { overflow: hidden; }
+@media (prefers-color-scheme: dark) { html, body { background: #121212; } }

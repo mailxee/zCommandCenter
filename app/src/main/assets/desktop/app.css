@@ -169,3 +169,38 @@ button.link.danger { color: var(--danger); }
 .blk .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .blk .tm { color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; }
 .blk .grip { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; cursor: ns-resize; }
+
+/* Step (c): the map link, images and revising. */
+.top .maplink { color: var(--accent); text-decoration: none; font-weight: 600; white-space: nowrap; }
+.top .maplink:hover { text-decoration: underline; }
+.imgs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.imgs .img { position: relative; }
+.imgs img, .imgs .missing { width: 120px; height: 120px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); cursor: zoom-in; display: block; }
+.imgs .missing { display: flex; align-items: center; justify-content: center; text-align: center; font-size: 12px; color: var(--muted); cursor: default; padding: 6px; }
+.imgs .x { position: absolute; top: 4px; right: 4px; border: none; border-radius: 50%; width: 24px; height: 24px; padding: 0; background: rgba(0,0,0,.55); color: #fff; opacity: 0; }
+.imgs .img:hover .x { opacity: 1; }
+.dropzone { border: 2px dashed var(--line); border-radius: 8px; padding: 14px; color: var(--muted); text-align: center; max-width: 720px; }
+.dropzone.over { border-color: var(--accent); background: var(--accent-soft); }
+.lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.85); display: flex; align-items: center; justify-content: center; z-index: 20; cursor: zoom-out; }
+.lightbox img { max-width: 94vw; max-height: 94vh; border-radius: 6px; }
+.today { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin: 4px 2px 10px; }
+.today .title { font-weight: 600; font-size: 15px; }
+.today .inline { margin-top: 8px; }
+.today select { width: auto; }
+.ring { flex: none; width: 42px; height: 42px; border-radius: 50%; border: 3px solid var(--accent-soft); display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--accent); font-weight: 600; }
+.reader { max-width: 760px; }
+.reader .head { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+.reader .head h2 { flex: 1; font-size: 17px; margin: 0; }
+.reader .crumbs { color: var(--muted); font-size: 13px; margin-bottom: 6px; }
+.reader a { color: var(--accent); cursor: pointer; }
+.reader .kind { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+.reader .rv-title { font-size: 22px; font-weight: 600; margin: 4px 0 12px; overflow-wrap: anywhere; }
+.reader .rv-body { white-space: pre-wrap; font-size: 15px; line-height: 1.55; }
+.reader ul { padding-left: 22px; }
+.reader li { margin: 3px 0; }
+.reader .under { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 8px; }
+.reader .show { margin-top: 10px; padding: 8px 22px; }
+.reader .ratings { display: flex; gap: 8px; margin-top: 18px; }
+.reader .ratings button { min-width: 96px; padding: 8px 10px; }
+.reader .ratings button.primary .meta { color: #e6e9ff; }
+.reader .actions { align-items: center; }

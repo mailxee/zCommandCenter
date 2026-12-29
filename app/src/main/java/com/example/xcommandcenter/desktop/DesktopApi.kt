@@ -44,7 +44,12 @@ class DesktopApi(
     private val access: DesktopAccess,
     private val version: () -> Long,
     private val asset: (String) -> ByteArray?,
+    /** When the data last changed, for the map's "received" time. */
+    changedAt: () -> Long = { 0L },
+    cache: java.io.File = java.io.File(System.getProperty("java.io.tmpdir") ?: "."),
 ) {
+    private val more = DesktopExtras(c, changedAt, asset, cache)
+
     class Invalid(message: String, val status: Int = 422) : Exception(message)
 
     fun handle(r: Request): Response = runBlocking {
@@ -59,6 +64,17 @@ class DesktopApi(
 
     private suspend fun route(r: Request): Response {
         val path = r.path
+        if (path == "/map") return Response(302, "text/plain", ByteArray(0), mapOf("Location" to "/map/"))
+        if (path.startsWith("/map/")) {
+            val rest = path.removePrefix("/map/")
+            if (!rest.startsWith("api/")) return more.mapFile(rest)
+            if (!access.check(r.cookies[COOKIE])) return Response.text(401, "Pair this browser first: open the desktop page.")
+            return when (rest) {
+                "api/web.json" -> more.mapData()
+                "api/status" -> more.mapStatus()
+                else -> Response.text(404, "Not found")
+            }
+        }
         if (!path.startsWith("/api/")) return static(path)
         if (path == "/api/pair" && r.method == "POST") return pair(r)
         if (!access.check(r.cookies[COOKIE])) return Response.json("""{"error":"pair"}""", 401)
@@ -68,6 +84,12 @@ class DesktopApi(
             parts == listOf("version") -> ok(JSONObject().put("version", version()))
             parts == listOf("state") -> ok(state())
             parts == listOf("search") -> ok(search(r.query["q"].orEmpty()))
+            parts.size == 2 && parts[0] == "image" && r.method == "GET" -> more.image(parts[1], r.query["size"]?.toIntOrNull() ?: 400)
+            parts == listOf("revise") -> ok(more.reviseHome())
+            parts.size == 3 && parts[0] == "revise" && parts[1] == "set" -> ok(more.reviseSet(parts[2].toLongOrNull() ?: throw Invalid("Bad id", 400)))
+            parts == listOf("revise", "queue") -> ok(more.reviseQueue(r.query["set"]?.toLongOrNull()?.takeIf { it > 0 }))
+            parts == listOf("revise", "rate") && r.method == "POST" -> ok(more.rate(body(r)))
+            parts == listOf("revise", "perday") && r.method == "POST" -> ok(more.setPerDay(body(r)))
             parts.size == 2 && parts[0] == "list" -> ok(list(type(parts[1])))
             parts.size == 3 && parts[0] == "item" -> {
                 val ref = ItemRef(type(parts[1]), parts[2].toLongOrNull() ?: throw Invalid("Bad id", 400))
@@ -239,6 +261,8 @@ class DesktopApi(
                 links.forEach { e -> put(entry(e.ref, e.title, e.subtitle).put("label", labels[e.ref]?.wording)) }
             })
             .apply { if (ref.type == ItemType.BOOK && ref.id != 0L) put("chapters", chapters(ref.id)) }
+            .put("images", more.images(ref))
+            .put("revision", more.revision(ref))
     }
 
     private suspend fun chapters(bookId: Long) = JSONArray().apply {
@@ -465,6 +489,9 @@ class DesktopApi(
                 c.linkRepository.unlink(ref, ItemRef(type(rest[1]), rest[2].toLongOrNull() ?: throw Invalid("Bad id", 400)))
                 ok(JSONObject().put("ok", true))
             }
+            action == "images" && r.method == "POST" && rest.size == 1 -> ok(more.addImage(ref, r.body))
+            action == "images" && r.method == "DELETE" && rest.size == 2 -> ok(more.removeImage(ref, rest[1].toLongOrNull() ?: throw Invalid("Bad image", 400)))
+            action == "revision" && r.method == "POST" -> ok(more.setRevision(ref, body(r)))
             action == "chapters" && r.method == "POST" && ref.type == ItemType.BOOK -> {
                 val title = body(r).optString("title").trim().ifEmpty { throw Invalid("Name the chapter") }
                 ok(JSONObject().put("id", c.bookRepository.addChapter(ref.id, title)))

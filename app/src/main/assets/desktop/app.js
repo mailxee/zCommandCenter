@@ -21,6 +21,7 @@ const S = {
   folded: new Set(load("folded", [])),
   drag: null,           // the idea or plan being dragged: { id, below: Set of ids under it }
   schedView: null,      // the schedule shown on the Schedule tab
+  rv: null,             // the Revise view's reader: { mode: "review" | "read", ... }
 };
 
 function load(key, fallback) {
@@ -65,8 +66,8 @@ async function api(method, path, body) {
     res = await fetch("/api/" + path, {
       method,
       credentials: "same-origin",
-      headers: Object.assign({ "X-ME": "1" }, body !== undefined ? { "Content-Type": "application/json" } : {}),
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      headers: Object.assign({ "X-ME": "1" }, body instanceof Blob ? { "Content-Type": body.type || "application/octet-stream" } : body !== undefined ? { "Content-Type": "application/json" } : {}),
+      body: body instanceof Blob ? body : body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch (e) {
     setOnline(false);
@@ -98,6 +99,8 @@ async function start() {
   }
   S.version = S.state.version;
   const tabs = S.state.tabs.map((t) => t.type);
+  // Revise is Think mode's last tab on the phone; here it follows the tabs whenever ideas or notes are shown.
+  if (tabs.includes("IDEA") || tabs.includes("NOTE")) tabs.push("REVISE");
   S.tab = tabs.includes(load("tab", null)) ? load("tab", null) : tabs[0];
   layout();
   await openTab(S.tab);
@@ -136,16 +139,19 @@ function layout() {
       h("header", { class: "top" },
         h("div", { class: "brand" }, "Manage Everything"),
         search,
+        h("a", { class: "maplink", href: "/map/", target: "_blank", rel: "noopener", title: "The map, as on the phone, in a new tab (view only)" }, "Map ↗"),
         h("div", { class: "status" }, "Connected to the phone")),
-      h("nav", {}, S.state.tabs.map((t) => h("button", { "data-tab": t.type, onclick: () => openTab(t.type) }, t.label))),
+      h("nav", {}, S.state.tabs.map((t) => h("button", { "data-tab": t.type, onclick: () => openTab(t.type) }, t.label)),
+        S.state.tabs.some((t) => t.type === "IDEA" || t.type === "NOTE") && h("button", { "data-tab": "REVISE", onclick: () => openTab("REVISE") }, "Revise")),
       h("section", { class: "list" }),
       h("section", { class: "editor" }, h("p", { class: "empty" }, "Choose an item, or add one."))));
   document.addEventListener("keydown", (e) => {
     const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "");
     if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); if (S.form) save(); }
     else if (!typing && e.key === "/") { e.preventDefault(); search.focus(); }
-    else if (!typing && e.key === "n") { e.preventDefault(); openItem(S.tab, 0); }
+    else if (!typing && e.key === "n" && S.tab !== "REVISE") { e.preventDefault(); openItem(S.tab, 0); }
     else if (e.key === "Escape" && document.activeElement === search) { search.value = ""; S.query = ""; renderList(); }
+    else if (!typing && S.rv && readerKey(e)) e.preventDefault();
     else if (!typing && e.altKey && e.key.startsWith("Arrow") && S.sel && S.sel.type === S.tab && (S.tab === "PLAN" || S.tab === "IDEA")) {
       e.preventDefault();
       keyMove(e.key.slice(5));
@@ -169,7 +175,7 @@ async function reloadList() {
   const asked = ++listAsked;
   const tab = S.tab;
   try {
-    const list = await api("GET", "list/" + tab);
+    const list = await api("GET", tab === "REVISE" ? "revise" : "list/" + tab);
     S.lists[tab] = list;
     if (asked !== listAsked) return;
     S.list = list;
@@ -211,6 +217,7 @@ function byOrder(a, b) { return (a.order - b.order) || String(a.title).localeCom
 function renderList() {
   const box = $(".list");
   if (!box || !S.list) return;
+  if (S.tab === "REVISE") return renderReviseList(box);
   const t = tabOf(S.tab);
   const done = ["TASK", "PLAN"].includes(S.tab);
   const bar = h("div", { class: "bar" },
@@ -562,6 +569,7 @@ function confirmLeave() {
 
 async function openItem(type, id, quiet) {
   if (!quiet && !confirmLeave()) return;
+  S.rv = null;
   try {
     if ((type === "PLAN" || type === "IDEA") && !S.lists[type]) S.lists[type] = await api("GET", "list/" + type);
     const item = await api("GET", "item/" + type + "/" + id);
@@ -777,6 +785,8 @@ function extras(type, id) {
     l.label && h("span", { class: "label" }, l.label),
     h("button", { class: "icon", title: "Unlink", onclick: async () => { await call("DELETE", "item/" + type + "/" + id + "/links/" + l.type + "/" + l.id); refresh(); } }, "×"))));
   wrap.append(h("div", { class: "section" }, h("h3", {}, "Linked items"), links, linkPicker(type, id, refresh)));
+  if (it.images) wrap.append(imagesSection(type, id, it.images, refresh));
+  if (it.revision) wrap.append(revisionSection(type, id, it.revision, refresh));
   return wrap;
 }
 
@@ -847,3 +857,209 @@ async function newChildPlan(parentId) {
 }
 
 start();
+
+// Images of people, ideas and notes (§2.100), from the images folder on the phone.
+const imageUrl = (name, size) => "/api/image/" + encodeURIComponent(name) + "?size=" + size;
+
+function imagesSection(type, id, images, refresh) {
+  const upload = async (files) => {
+    const pictures = files.filter((f) => f.type.startsWith("image/"));
+    if (!pictures.length) return toast("Only pictures can be added.");
+    for (const f of pictures) {
+      try { await api("POST", "item/" + type + "/" + id + "/images", f); } catch (e) { toast(e.message); break; }
+    }
+    refresh();
+  };
+  const grid = h("div", { class: "imgs" }, images.list.map((im) => {
+    const img = h("img", { src: imageUrl(im.name, 300), alt: "", loading: "lazy", onclick: () => lightbox(images.list, images.list.indexOf(im)) });
+    img.addEventListener("error", () => img.replaceWith(h("div", { class: "missing" }, "Not in the images folder")));
+    return h("div", { class: "img" }, img, h("button", {
+      class: "x", title: "Move to the recycle bin",
+      onclick: async () => { if (confirm("Move this picture to the recycle bin?")) { await call("DELETE", "item/" + type + "/" + id + "/images/" + im.id); refresh(); } },
+    }, "×"));
+  }));
+  const file = h("input", { type: "file", accept: "image/*", multiple: true, hidden: true, onchange: (e) => upload([...e.target.files]) });
+  const drop = h("div", {
+    class: "dropzone",
+    ondragover: (e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); drop.classList.add("over"); } },
+    ondragleave: () => drop.classList.remove("over"),
+    ondrop: (e) => { e.preventDefault(); drop.classList.remove("over"); upload([...e.dataTransfer.files]); },
+  }, "Drop pictures here, paste one (Ctrl+V), or ", h("button", { class: "link", onclick: () => file.click() }, "choose files"), file);
+  S.pasteImages = upload;
+  return h("div", { class: "section" }, h("h3", {}, "Images"),
+    !images.folder && h("p", { class: "meta" }, "Choose the images folder on the phone first: Settings › Data › Images folder."),
+    grid, images.folder && drop);
+}
+
+document.addEventListener("paste", (e) => {
+  const typing = /INPUT|TEXTAREA/.test(document.activeElement?.tagName || "");
+  const files = [...(e.clipboardData?.files || [])];
+  if (typing || !files.length || !S.item || !S.item.images || !S.pasteImages) return;
+  e.preventDefault();
+  S.pasteImages(files);
+});
+
+function lightbox(list, at) {
+  let i = at;
+  const img = h("img", { alt: "" });
+  const show = () => { img.src = imageUrl(list[i].name, 1600); };
+  const close = () => { box.remove(); document.removeEventListener("keydown", keys, true); };
+  const keys = (e) => {
+    if (e.key === "Escape") close();
+    else if (e.key === "ArrowRight" && i < list.length - 1) { i++; show(); }
+    else if (e.key === "ArrowLeft" && i > 0) { i--; show(); }
+    else return;
+    e.preventDefault(); e.stopPropagation();
+  };
+  const box = h("div", { class: "lightbox", onclick: close }, img);
+  document.addEventListener("keydown", keys, true);
+  show();
+  document.body.append(box);
+}
+
+// Revising (§2.86): an idea (with the ideas under it, or alone) or a note is a set; each item in a set has a card.
+function revisionSection(type, id, r, refresh) {
+  const below = h("input", { type: "checkbox", checked: true });
+  const change = async (on) => { await act("item/" + type + "/" + id + "/revision", { on, below: below.checked }); refresh(); };
+  return h("div", { class: "section" }, h("h3", {}, "Revising"),
+    r.set
+      ? h("div", { class: "inline" }, h("span", {}, type === "IDEA" && r.below ? "In revision, with the ideas under it." : "In revision."),
+        h("button", { onclick: () => openTab("REVISE") }, "Open Revise"),
+        h("button", { class: "danger", onclick: () => { if (confirm("Remove it from revision? Its progress is forgotten.")) change(false); } }, "Remove from revision"))
+      : h("div", { class: "inline" }, h("button", { onclick: () => change(true) }, "Add to revision"),
+        type === "IDEA" && r.countBelow > 1 && h("label", { class: "meta" }, below, "with the " + (r.countBelow - 1) + " ideas under it")));
+}
+
+function renderReviseList(box) {
+  const d = S.list;
+  const t = d.today;
+  const perDay = h("select", { onchange: async (e) => { await act("revise/perday", { n: Number(e.target.value) }); reloadList(); } },
+    [3, 5, 10, 20, 50].map((n) => h("option", { value: String(n), selected: n === d.perDay }, n + " new a day")));
+  const sets = d.sets.filter((x) => !S.query || x.title.toLowerCase().includes(S.query.toLowerCase()));
+  const rows = h("div", { class: "rows" },
+    h("div", { class: "today" },
+      h("div", { class: "title" }, "Today"),
+      h("div", { class: "meta" }, t.due + " due · " + t.new + " new · " + t.reviewed + " reviewed today" + (t.streak ? " · " + t.streak + "-day streak" : "")),
+      h("div", { class: "inline" }, h("button", { class: "primary", disabled: t.due + t.new === 0, onclick: () => startReview(null) }, t.due + t.new ? "Start review" : "All done for today"), perDay)),
+    sets.length ? sets.map((x) => h("div", {
+      class: "row" + (S.rv && S.rv.setId === x.id ? " sel" : ""), onclick: () => startRead(x.id),
+    },
+    h("div", { class: "ring", title: Math.round(x.revised * 100) + "% revised" }, Math.round(x.revised * 100) + "%"),
+    h("div", { class: "body" },
+      h("div", { class: "title" }, x.title || "Untitled"),
+      h("div", { class: "meta" }, [x.kind || (x.type === "NOTE" ? "Note" : "Idea"), x.count + (x.count === 1 ? " item" : " items"), x.due ? x.due + " due" : null, x.new ? x.new + " new" : null,
+        x.lastReviewed ? "last " + new Date(x.lastReviewed).toLocaleDateString() : "not revised yet"].filter(Boolean).join(" · "))),
+    h("div", { class: "acts" }, x.due + x.new > 0 && h("button", { class: "icon", title: "Review what is due in this set", onclick: (e) => { e.stopPropagation(); startReview(x.id); } }, "Review"))))
+      : h("p", { class: "empty" }, S.query ? "No set matches." : "Nothing is being revised yet. Open an idea or a note and choose Add to revision."));
+  const top = box.dataset.tab === "REVISE" ? box.scrollTop : 0;
+  box.replaceChildren(h("div", { class: "bar" }, h("h2", {}, "Revise")), rows);
+  box.scrollTop = top;
+  box.dataset.tab = "REVISE";
+}
+
+async function startReview(setId) {
+  if (!confirmLeave()) return;
+  try {
+    const q = await api("GET", "revise/queue" + (setId ? "?set=" + setId : ""));
+    S.sel = S.item = S.form = S.clean = null;
+    S.rv = { mode: "review", setId, cards: q.cards, i: 0, shown: false, done: 0 };
+    renderReader();
+  } catch (e) { toast(e.message); }
+}
+
+async function startRead(setId, key) {
+  if (!confirmLeave()) return;
+  try {
+    const tree = await api("GET", "revise/set/" + setId);
+    S.sel = S.item = S.form = S.clean = null;
+    S.rv = { mode: "read", setId, tree, key: key || tree.root, history: [] };
+    renderReader();
+    renderList();
+  } catch (e) { toast(e.message); }
+}
+
+function itemText(n) {
+  return [
+    n.body && h("p", { class: "rv-body" }, n.body),
+    (n.list || []).length > 0 && h("ul", {}, n.list.map((x) => h("li", {}, x))),
+  ];
+}
+
+function renderReader() {
+  const box = $(".editor");
+  const rv = S.rv;
+  if (!box || !rv) return;
+  if (rv.mode === "review") {
+    const card = rv.cards[rv.i];
+    if (!card) {
+      box.replaceChildren(h("div", { class: "reader" }, h("h2", {}, "Done"),
+        h("p", {}, rv.done ? "You reviewed " + rv.done + (rv.done === 1 ? " card." : " cards.") + " Nothing more is due now." : "Nothing is due now."),
+        h("button", { onclick: () => { S.rv = null; closeEditor(); reloadList(); } }, "Close")));
+      return;
+    }
+    const rate = async (rating) => {
+      try { await api("POST", "revise/rate", { type: card.type, id: card.id, rating }); } catch (e) { return toast(e.message); }
+      rv.done++;
+      // Again comes back at the end of this review.
+      if (rating === "AGAIN") rv.cards.push(card);
+      rv.i++;
+      rv.shown = false;
+      renderReader();
+      reloadList();
+    };
+    box.replaceChildren(h("div", { class: "reader" },
+      h("div", { class: "head" }, h("h2", {}, "Review · " + (rv.i + 1) + " of " + rv.cards.length), h("button", { onclick: () => { S.rv = null; closeEditor(); } }, "Stop")),
+      card.path.length > 0 && h("div", { class: "crumbs" }, card.path.join(" › ")),
+      h("div", { class: "kind" }, (card.kind || (card.type === "NOTE" ? "Note" : "")) + (card.new ? " · new" : "")),
+      h("div", { class: "rv-title" }, card.title || "Untitled"),
+      rv.shown
+        ? h("div", {}, itemText(card),
+          card.children.length > 0 && h("div", { class: "under" }, h("div", { class: "meta" }, "Under it"), h("ul", {}, card.children.map((x) => h("li", {}, x)))),
+          h("div", { class: "ratings" }, ["AGAIN", "HARD", "GOOD", "EASY"].map((r, i) => h("button", { class: r === "GOOD" ? "primary" : null, onclick: () => rate(r), title: "Key " + (i + 1) },
+            h("div", {}, r[0] + r.slice(1).toLowerCase()), h("div", { class: "meta" }, card.preview[r] || "")))))
+        : h("button", { class: "primary show", onclick: () => { rv.shown = true; renderReader(); }, title: "Space" }, "Show answer")));
+    rv.rate = rate;
+    return;
+  }
+  // Read: one place of the set at a time, as on the phone.
+  const tree = rv.tree;
+  const n = tree.nodes[rv.key];
+  if (!n) { rv.key = tree.root; return renderReader(); }
+  const go = (key) => { rv.history.push(rv.key); rv.key = key; renderReader(); };
+  const path = [];
+  for (let k = n.parent; k; k = tree.nodes[k].parent) path.unshift(tree.nodes[k]);
+  const at = tree.order.indexOf(rv.key);
+  const mark = (x) => (x.revised ? " ✓" : x.due ? " ●" : "");
+  rv.prev = at > 0 ? () => go(tree.order[at - 1]) : null;
+  rv.next = at < tree.order.length - 1 ? () => go(tree.order[at + 1]) : null;
+  box.replaceChildren(h("div", { class: "reader" },
+    h("div", { class: "head" }, h("h2", {}, "Read"),
+      rv.history.length > 0 && h("button", { onclick: () => { rv.key = rv.history.pop(); renderReader(); } }, "Back"),
+      n.type && n.id && h("button", { onclick: () => openLinked(n.type, n.id) }, "Open to edit"),
+      h("button", { onclick: () => { S.rv = null; closeEditor(); } }, "Close")),
+    path.length > 0 && h("div", { class: "crumbs" }, path.map((p, i) => [i > 0 && " › ", h("a", { onclick: () => go(p.key) }, p.title)])),
+    h("div", { class: "kind" }, n.kind || (n.type === "NOTE" ? "Note" : "")),
+    h("div", { class: "rv-title" }, (n.title || "Untitled") + mark(n)),
+    itemText(n),
+    n.children.length > 0 && h("div", { class: "under" }, h("div", { class: "meta" }, "Under it"),
+      h("ul", {}, n.children.map((k) => h("li", {}, h("a", { onclick: () => go(k) }, tree.nodes[k].title || "Untitled"), mark(tree.nodes[k]))))),
+    h("div", { class: "actions" },
+      h("button", { disabled: !rv.prev, onclick: () => rv.prev && rv.prev(), title: "←" }, "← Previous"),
+      h("button", { class: "primary", disabled: !rv.next, onclick: () => rv.next && rv.next(), title: "→" }, "Next →"),
+      h("span", { class: "meta" }, (at + 1) + " of " + tree.order.length))));
+}
+
+/** Keys while revising: Space shows the answer, 1 to 4 rate; ← and → step through what is read. */
+function readerKey(e) {
+  const rv = S.rv;
+  if (rv.mode === "review") {
+    const card = rv.cards[rv.i];
+    if (!card) return false;
+    if (e.key === " " && !rv.shown) { rv.shown = true; renderReader(); return true; }
+    if (rv.shown && "1234".includes(e.key) && e.key.length === 1) { rv.rate(["AGAIN", "HARD", "GOOD", "EASY"][Number(e.key) - 1]); return true; }
+    return false;
+  }
+  if (e.key === "ArrowRight" && rv.next) { rv.next(); return true; }
+  if (e.key === "ArrowLeft" && rv.prev) { rv.prev(); return true; }
+  return false;
+}

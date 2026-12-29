@@ -4,6 +4,19 @@ The design record is ARCHITECTURE.md (one section per decision, with the alterna
 This file says what changed, why, where things stand and how to build, so any Claude session
 (Claude Code, Claude desktop or Claude Duet) can take over.
 
+## 2026-12-30: Manage Everything 1.21, desktop access step (c) (ARCHITECTURE §2.103)
+
+Made in Claude Code, at Zeeshan's request ("Go ahead with desktop step (c)", and for the map, "Reuse the website viewer").
+- Images on the pages of people, ideas and notes in the browser: view, full view, add (drop, paste or choose), and
+  move to the bin. Adding needs the images folder chosen on the phone first.
+- Revise in the browser: add or remove an idea or note from revision; today's review with Show answer and the four
+  ratings (Space, 1–4); reading a set in order; new ideas a day.
+- Map ↗ opens the map viewer, served by the phone with the phone's own data (view only).
+- The viewer's built files are in `app/src/main/assets/desktop/map/`, copied from zWaheed's `site/me-app/`. The web/
+  source hasn't changed since they were built (1.15). This container has no `wasm-opt`, so they weren't rebuilt.
+- Tests: `DesktopApiTest` covers images, revising and the map (387 tests pass). The pages, the review and the map
+  were checked in Chromium. Adding a picture needs a real images folder, so it was not tried here.
+
 ## 2026-12-30: Manage Everything 1.20, desktop access step (b) (ARCHITECTURE §2.103)
 
 Made in Claude Code, at Zeeshan's request ("Go ahead with desktop step (b)").

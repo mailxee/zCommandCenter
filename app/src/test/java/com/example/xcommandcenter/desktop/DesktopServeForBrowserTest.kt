@@ -26,7 +26,7 @@ class DesktopServeForBrowserTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val c = (context as XCommandCenterApp).container
         var version = 1L
-        val api = DesktopApi(c, c.desktopAccess, { version }) { name -> runCatching { context.assets.open("desktop/$name").use { it.readBytes() } }.getOrNull() }
+        val api = DesktopApi(c, c.desktopAccess, { version }, asset = { name -> runCatching { context.assets.open("desktop/$name").use { it.readBytes() } }.getOrNull() })
         val ssl = SelfSignedCert.sslContext(SelfSignedCert.create(listOf(InetAddress.getByName("127.0.0.1"))))
         val server = HttpServer(port!!, ssl, { r -> api.handle(r).also { if (r.method != "GET") version++ } }).apply { start() }
         val codeFile = File(System.getenv("DESKTOP_CODE_FILE") ?: "/tmp/desktop-code")
