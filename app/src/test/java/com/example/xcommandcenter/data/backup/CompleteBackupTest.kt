@@ -106,6 +106,23 @@ class CompleteBackupTest {
     }
 
     @Test
+    fun imagesInABackupWithNoFolderGivenAreCountedAsNotPutBackAndOtherNamesAreIgnored() = runBlocking {
+        val entries = linkedMapOf<String, ByteArray>()
+        ZipInputStream(ByteArrayInputStream(backup())).use { zip ->
+            while (true) entries[(zip.nextEntry ?: break).name] = zip.readBytes()
+        }
+        entries["images/idea-1-a1b2c3.jpg"] = byteArrayOf(1, 2, 3)
+        entries["images/../escape.jpg"] = byteArrayOf(4)
+        entries["images/holiday.jpg"] = byteArrayOf(5)
+        val bytes = ByteArrayOutputStream().also { out ->
+            ZipOutputStream(out).use { zip -> entries.forEach { (n, b) -> zip.putNextEntry(ZipEntry(n)); zip.write(b); zip.closeEntry() } }
+        }.toByteArray()
+        val restored = restore(bytes)
+        assertEquals(0, restored.images)
+        assertEquals(1, restored.imagesLeft)
+    }
+
+    @Test
     fun aBackupFromANewerVersionIsRefused() = runBlocking {
         val id = c.ideaRepository.save(IdeaEntity(title = "Untouched"))
         val dir = File(context.cacheDir, "newer").apply { deleteRecursively(); mkdirs() }

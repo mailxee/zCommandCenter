@@ -4,6 +4,25 @@ The design record is ARCHITECTURE.md (one section per decision, with the alterna
 This file says what changed, why, where things stand and how to build, so any Claude session
 (Claude Code, Claude desktop or Claude Duet) can take over.
 
+## 2026-12-29: Manage Everything 1.16, tasks from a plan and images in backups (ARCHITECTURE §2.100, §2.102)
+
+Made in Claude Code, at Zeeshan's request.
+- Plans: a plan's page has a Tasks section with "Add task"; on the Plans tab a plan's menu has "Add task" and
+  "Add child plan". The new task is linked to the plan when first saved (`Routes.ARG_LINK`, `ItemDetailViewModel.onSaved`).
+- Images build 2: the complete backup (Settings and daily) carries `images/`. A restore asks for the images folder
+  (the picker can make one), or restores without them. Settings shows the last daily complete backup's size. The
+  workbook has an Images sheet of file names; an older workbook keeps the image rows there are.
+- Tests: `TaskFromPlanTest`, plus additions to `BackupFormatTest` and `CompleteBackupTest`.
+
+Agreed next (not started): a desktop interface over home Wi-Fi, served by the phone itself (Settings › Desktop
+access, a foreground service with a notification, on until turned off). It uses HTTPS with the phone's own
+certificate, clicking past the browser warning (option B; option A, trusting the phone's certificate on the
+desktop, is possible later), and a 6-digit pairing code. Steps: (a) every tab: view, search, add, edit, delete,
+ticking, tags, links, lists; (b) Ideas outline moves, plan tree, schedule; (c) images, maps, revising.
+
+Build-machine notes for this container: Java 25 came from Ubuntu's `openjdk-25-jdk-headless` (api.foojay.io is not
+allowed here), with `org.gradle.java.installations.paths=/usr/lib/jvm/java-25-openjdk-amd64` in `~/.gradle/gradle.properties`.
+
 ## 2026-12-25: ME Pi 1.7, Send now at the top and a website Test
 
 Made in Claude Duet, at Zeeshan's request ("Why not have a send now button for the website as well", then "Yes, next build").

@@ -103,7 +103,7 @@ class AppContainer(context: Context) {
     val backupRepository = BackupRepository(
         context, database.backupDao(), reminderRepository, tabOrderRepository, itemStyleRepository, scheduleChoiceRepository, modeRepository,
     )
-    val completeBackup = CompleteBackup(context, database, reminderRepository)
+    val completeBackup = CompleteBackup(context, database, reminderRepository) { imageRepository }
     val webCopy = com.example.xcommandcenter.data.web.WebCopy(context, database.linkDao(), linkRepository, completeBackup, levelRepository, imageRepository)
     val autoBackupRepository = AutoBackupRepository(context, backupRepository, completeBackup)
     val shareAccessRepository = ShareAccessRepository(context)

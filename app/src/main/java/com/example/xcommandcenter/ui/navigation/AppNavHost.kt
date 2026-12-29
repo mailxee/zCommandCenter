@@ -69,6 +69,7 @@ fun AppNavHost(
             HomeScreen(
                 onOpen = open,
                 onCreate = { type -> navController.navigate(Routes.newItem(type)) },
+                onCreateUnder = { type, parentId, link -> navController.navigate(Routes.newItem(type, parentId, link)) },
                 onCreateBlock = { minute -> navController.navigate(Routes.newBlock(minute)) },
                 onSettings = { navController.navigate(Routes.SETTINGS) },
                 onMap = { root -> navController.navigate(Routes.map(root)) },
@@ -122,6 +123,7 @@ fun AppNavHost(
                 navArgument(Routes.ARG_ID) { type = NavType.LongType },
                 navArgument(Routes.ARG_PARENT) { type = NavType.LongType; defaultValue = 0L },
                 navArgument(Routes.ARG_START) { type = NavType.IntType; defaultValue = -1 },
+                navArgument(Routes.ARG_LINK) { type = NavType.StringType; defaultValue = "" },
             ),
         ) { entry ->
             val type = ItemType.valueOf(entry.arguments?.getString(Routes.ARG_TYPE) ?: ItemType.TASK.name)
@@ -132,6 +134,7 @@ fun AppNavHost(
                     onBack = back,
                     onOpen = open,
                     onCreateChild = { parentId -> navController.navigate(Routes.newItem(ItemType.PLAN, parentId)) },
+                    onCreateTask = { planId -> navController.navigate(Routes.newItem(ItemType.TASK, link = ItemRef(ItemType.PLAN, planId))) },
                 )
                 ItemType.NOTE -> NoteDetailScreen(
                     onBack = back,

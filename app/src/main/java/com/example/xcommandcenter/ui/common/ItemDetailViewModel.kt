@@ -227,7 +227,11 @@ abstract class ItemDetailViewModel(
      */
     protected suspend fun onSaved(id: Long, close: Boolean, remindersSaved: Boolean = false) {
         if (!remindersSaved) reminderRepository.replace(ItemRef(type, id), reminders)
-        if (_itemId.value == 0L) links.joinNetwork(ItemRef(type, id))
+        if (_itemId.value == 0L) {
+            links.joinNetwork(ItemRef(type, id))
+            // Added from another item, such as a task from its plan: linked to it.
+            Routes.parseRef(savedStateHandle.get<String>(Routes.ARG_LINK))?.let { links.link(ItemRef(type, id), it) }
+        }
         cleanReminders = reminders
         _itemId.value = id
         // A new item now exists; a restored screen must reopen it, not a blank form.

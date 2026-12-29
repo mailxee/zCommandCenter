@@ -358,6 +358,7 @@ private fun PlanRow(
 ) {
     val plan = row.plan
     val ref = ItemRef(ItemType.PLAN, plan.id)
+    val createUnder = LocalCreateUnder.current
     // Linked tasks and habits are rows of their own below the plan, so the link lines leave them out.
     val otherLinks = links[ref].orEmpty().filter { it.type != ItemType.TASK && it.type != ItemType.HABIT }
     val hidden = listOfNotNull(
@@ -371,7 +372,10 @@ private fun PlanRow(
         links = otherLinks,
         tags = tagFilter.tagsOf(ref),
         onLongClick = { viewModel.showNetwork(ref) },
-        actions = if (row.hasChildren) foldActions(viewModel, ItemType.PLAN, plan.id) else emptyList(),
+        actions = listOf(
+            CardAction("Add task") { createUnder(ItemType.TASK, null, ref) },
+            CardAction("Add child plan") { createUnder(ItemType.PLAN, plan.id, null) },
+        ) + if (row.hasChildren) foldActions(viewModel, ItemType.PLAN, plan.id) else emptyList(),
         reminder = viewModel.reminderOf(ref),
         onClick = { onOpen(ref) },
         shape = shape,
@@ -748,6 +752,9 @@ val LocalTerms = staticCompositionLocalOf { Glossary.Terms() }
 
 /** What the add button does, for the empty lists' own add button. */
 val LocalCreateItem = staticCompositionLocalOf<(ItemType) -> Unit> { {} }
+
+/** Adds an item under a parent, or linked to an item: a child plan or a task from a plan's menu. */
+val LocalCreateUnder = staticCompositionLocalOf<(ItemType, Long?, ItemRef?) -> Unit> { { _, _, _ -> } }
 
 @Composable
 private fun ItemList(

@@ -1987,8 +1987,28 @@ rows in the database, so they can be seen in the Files app and don't make the da
   `deleteForever`, `empty` and `purge`. It touches only files with this app's names (`OURS`). If the
   image's item is gone, an image on its own can't be put back.
 - **Turning a note into an idea, or back,** moves its images (`IdeaDao.moveImages`).
-- **Backups** (next build): the complete backup will carry the files in `images/`, and restoring will
-  ask where to put them. Until then, restoring a workbook drops image rows (`BackupDao.deleteAll`).
+- **Backups** (1.16). The complete backup saved from Settings and the daily one carry the files
+  that items or the bin name (`ImageRepository.keptNames`), in `images/`, with their count in
+  the manifest. Copies for the Pi and the website (`write(out, extra)`) leave them out. A restore
+  reads the count (`imageCount`) and, if there are any, asks for a folder with the folder picker,
+  where a new one can be made (Documents to start with). It stages the files in the cache, and once
+  the rows are back it makes that folder the images folder and writes each file with `putFile`. A
+  file of that name already there is kept. Only names of this app's form (`OURS`) are read from
+  the zip, so nothing can be written outside the folder. "Restore without images" puts back the
+  rows and says how many images were left out. Settings shows the size of the last daily complete
+  backup.
+- **Workbook.** An Images sheet (Type, ID, Title, File, Position) lists the file names only. A
+  workbook without it, from before 1.16, keeps the image rows that are there for the items it
+  brings back (`BackupData.images` is null).
+
+### 2.102 Adding a task from its plan
+
+A plan's page has a Tasks section under Child plans: the tasks linked to it, and "Add task". On
+the Plans tab, a plan's menu has "Add task" and "Add child plan". A new task opens with
+`Routes.newItem(TASK, link = plan)`. The `link` argument ("PLAN:12") is read by
+`ItemDetailViewModel.onSaved`, which links the new item to it on its first save, so the task shows
+under the plan as linked tasks do. Leaving without saving links nothing. The argument is generic:
+any new item can be added already linked to another.
 
 ### 2.101 Copies on zwaheed.com: Phone only, Me and Public
 

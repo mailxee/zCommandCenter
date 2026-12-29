@@ -20,6 +20,7 @@ import com.example.xcommandcenter.data.entity.LinkEntity
 import com.example.xcommandcenter.data.entity.NoteEntity
 import com.example.xcommandcenter.data.entity.NoteListItemEntity
 import com.example.xcommandcenter.data.entity.IdeaListItemEntity
+import com.example.xcommandcenter.data.entity.ImageEntity
 import com.example.xcommandcenter.data.entity.PlanEntity
 import com.example.xcommandcenter.data.entity.QuoteEntity
 import com.example.xcommandcenter.data.entity.ReminderEntity
@@ -73,6 +74,8 @@ data class BackupData(
     val linkLabels: List<LinkLabelEntity> = emptyList(),
     val glossary: List<GlossaryEntity> = emptyList(),
     val ideaListItems: List<IdeaListItemEntity> = emptyList(),
+    /** Which image files go with which person, idea or note (§2.100); null when a workbook has no Images sheet, so the ones there are kept. */
+    val images: List<ImageEntity>? = null,
 ) {
     val itemCount: Int get() = tasks.size + habits.size + plans.size + notes.size + books.size + quotes.size + blocks.size + people.size + ideas.size
 }
@@ -94,6 +97,7 @@ object BackupFormat {
     const val HABIT_HISTORY = "Habit history"
     const val LINKS = "Links"
     const val TAGS = "Tags"
+    const val IMAGES = "Images"
     const val CHECKLISTS = "Checklists"
     const val NOTE_LISTS = "Note lists"
     const val IDEA_LISTS = "Idea lists"
@@ -304,6 +308,14 @@ object BackupFormat {
                     listOf(ref.type.singular, ref.id.toString(), title(ref), tagNames[it.tagId].orEmpty())
                 },
         )
+        val images = Sheet(
+            IMAGES,
+            listOf(listOf("Type", "ID", "Title", "File", "Position")) +
+                data.images.orEmpty().sortedWith(compareBy({ it.ownerType }, { it.ownerId }, { it.position })).map {
+                    val ref = ItemRef(it.ownerType, it.ownerId)
+                    listOf(ref.type.singular, ref.id.toString(), title(ref), it.fileName, it.position.toString())
+                },
+        )
         val reminders = Sheet(
             REMINDERS,
             listOf(listOf("Type", "ID", "Title", "Reminder")) +
@@ -334,7 +346,7 @@ object BackupFormat {
                     )
                 },
         )
-        return tabOrder.mapNotNull { tabSheets[it] } + listOf(checklists, noteLists, ideaLists, profiles, personItems, chapters, history, links, linkLabels, tags, reminders, settings, schedules, glossary)
+        return tabOrder.mapNotNull { tabSheets[it] } + listOf(checklists, noteLists, ideaLists, profiles, personItems, chapters, history, links, linkLabels, tags, images, reminders, settings, schedules, glossary)
     }
 
     private fun titlesByRef(data: BackupData): Map<ItemRef, String> = buildMap {
@@ -587,6 +599,14 @@ object BackupFormat {
             ItemTagEntity(ref.type, ref.id, tag.id)
         }.distinct()
 
+        // Only the names: the files stay in the images folder (§2.100).
+        val images = sheet(IMAGES, false)?.rows("File")?.mapNotNull { r ->
+            val ref = ItemRef(r.itemType("Type"), r.long("ID") ?: r.fail("ID is required"))
+            val file = r.text("File").trim()
+            if (file.isEmpty() || ref !in existing) return@mapNotNull null.also { skipped++ }
+            ImageEntity(ownerType = ref.type, ownerId = ref.id, fileName = file, position = r.int("Position", 0, 0..Int.MAX_VALUE))
+        }?.distinctBy { Triple(it.ownerType, it.ownerId, it.fileName) }
+
         val reminderSheet = sheet(REMINDERS, false)
         val reminders = if (reminderSheet != null) {
             reminderSheet.rows("Reminder").mapNotNull { r ->
@@ -650,6 +670,7 @@ object BackupFormat {
             BackupData(
                 tasks, habits, marks, plans, notes, books, chapters, quotes, links, tagIds.values.toList(), itemTags, checklistItems,
                 noteListItems, reminders, blocks, schedules, people, personProfiles, personItems, ideas, linkLabels, glossary, ideaListItems,
+                images,
             ),
             skipped,
             settings,

@@ -39,6 +39,8 @@ data class AutoBackupSettings(
     val lastRun: Long = 0,
     /** Null when the last backup worked; otherwise what went wrong, in words. */
     val lastError: String? = null,
+    /** The size in bytes of the last complete backup, images included (§2.100); 0 if none was made. */
+    val lastCompleteSize: Long = 0,
 )
 
 /** What the daily backup saves. */
@@ -62,6 +64,7 @@ class AutoBackupRepository(private val context: Context, private val backup: Bac
     private val keepCompleteKey = intPreferencesKey("auto_backup_keep_complete")
     private val lastRunKey = longPreferencesKey("auto_backup_last_run")
     private val lastErrorKey = stringPreferencesKey("auto_backup_last_error")
+    private val lastSizeKey = longPreferencesKey("auto_backup_last_size")
 
     val settings: Flow<AutoBackupSettings> = context.settingsStore.data.map { p ->
         AutoBackupSettings(
@@ -72,6 +75,7 @@ class AutoBackupRepository(private val context: Context, private val backup: Bac
             keepComplete = p[keepCompleteKey] ?: BackupNames.DEFAULT_KEEP,
             lastRun = p[lastRunKey] ?: 0,
             lastError = p[lastErrorKey],
+            lastCompleteSize = p[lastSizeKey] ?: 0,
         )
     }
 
@@ -219,7 +223,7 @@ class AutoBackupRepository(private val context: Context, private val backup: Bac
             )?.use { c ->
                 buildList { while (c.moveToNext()) add(c.getString(1) to DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0))) }
             } ?: error("The folder can't be read. Choose it again.")
-            suspend fun save(kind: BackupNames.Kind, mime: String, keep: Int, write: suspend (Uri) -> Unit) {
+            suspend fun save(kind: BackupNames.Kind, mime: String, keep: Int, write: suspend (Uri) -> Unit): Uri {
                 val name = BackupNames.forDay(today, kind)
                 val target = list().firstOrNull { it.first == name }?.second
                     ?: DocumentsContract.createDocument(resolver, parent, mime, name)
@@ -229,9 +233,16 @@ class AutoBackupRepository(private val context: Context, private val backup: Bac
                 BackupNames.toDelete(existing.map { it.first }, keep, kind).forEach { old ->
                     existing.firstOrNull { it.first == old }?.second?.let { DocumentsContract.deleteDocument(resolver, it) }
                 }
+                return target
             }
             if (s.what.workbook) save(BackupNames.Kind.WORKBOOK, XLSX_MIME, s.keep) { backup.export(it) }
-            if (s.what.complete) save(BackupNames.Kind.COMPLETE, CompleteBackup.MIME, s.keepComplete) { complete.write(it) }
+            if (s.what.complete) {
+                val made = save(BackupNames.Kind.COMPLETE, CompleteBackup.MIME, s.keepComplete) { complete.write(it) }
+                val size = runCatching {
+                    resolver.query(made, arrayOf(DocumentsContract.Document.COLUMN_SIZE), null, null, null)?.use { c -> if (c.moveToFirst()) c.getLong(0) else 0L }
+                }.getOrNull() ?: 0L
+                context.settingsStore.edit { it[lastSizeKey] = size }
+            }
         }
         context.settingsStore.edit { p ->
             p[lastRunKey] = System.currentTimeMillis()

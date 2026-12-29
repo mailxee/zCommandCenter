@@ -110,6 +110,9 @@ class ImageRepository(
         }
     }
 
+    /** The image files that items or the recycle bin name: what a backup carries and [sweep] keeps. */
+    suspend fun keptNames(): Set<String> = dao.fileNames().toHashSet() + inBin()
+
     /** Every image row, in each owner's order, for the website's copies (§2.101). */
     suspend fun all(): List<ImageEntity> = dao.getAll().sortedWith(compareBy({ it.ownerType }, { it.ownerId }, { it.position }, { it.id }))
 

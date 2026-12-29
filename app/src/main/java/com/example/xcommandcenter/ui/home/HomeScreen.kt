@@ -120,6 +120,8 @@ import com.example.xcommandcenter.ui.revise.AddToRevisionDialog
 fun HomeScreen(
     onOpen: (ItemRef) -> Unit,
     onCreate: (ItemType) -> Unit,
+    /** Adds an item of a type under a parent, or linked to an item (a task from its plan). */
+    onCreateUnder: (type: ItemType, parentId: Long?, link: ItemRef?) -> Unit = { t, _, _ -> onCreate(t) },
     onCreateBlock: (minute: Int) -> Unit,
     onSettings: () -> Unit,
     /** Opens the map of links: the shown network's, or every network (null). */
@@ -390,7 +392,7 @@ fun HomeScreen(
             }
             }
             val terms by viewModel.terms.collectAsStateWithLifecycle()
-            CompositionLocalProvider(LocalCreateItem provides onCreate, LocalTerms provides terms, LocalLinksFold provides viewModel.linksFold) {
+            CompositionLocalProvider(LocalCreateItem provides onCreate, LocalCreateUnder provides onCreateUnder, LocalTerms provides terms, LocalLinksFold provides viewModel.linksFold) {
                 AnimatedContent(
                     targetState = selected.takeUnless { revising },
                     transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(90)) },

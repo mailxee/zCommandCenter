@@ -319,10 +319,37 @@ class SettingsViewModel(
         "Complete backup saved."
     }
 
-    fun restoreComplete(uri: Uri) = run("Restore failed") {
-        val restored = complete.restore(uri)
+    /** A complete backup waiting for its images folder to be chosen, and how many images it has (§2.100). */
+    var restoreImages by mutableStateOf<Pair<Uri, Int>?>(null)
+        private set
+
+    /** Restores [uri], first asking for a folder for its images if it has any. */
+    fun startRestore(uri: Uri) {
+        viewModelScope.launch {
+            val count = complete.imageCount(uri)
+            if (count > 0) restoreImages = uri to count else restoreComplete(uri, null)
+        }
+    }
+
+    fun cancelRestoreImages() {
+        restoreImages = null
+    }
+
+    /** The folder chosen for the waiting backup's images; null restores without them. */
+    fun restoreWithImages(folder: Uri?) {
+        val uri = restoreImages?.first ?: return
+        restoreImages = null
+        restoreComplete(uri, folder)
+    }
+
+    private fun restoreComplete(uri: Uri, imagesFolder: Uri?) = run("Restore failed") {
+        val restored = complete.restore(uri, imagesFolder)
         val day = restored.createdAt?.let { runCatching { java.time.Instant.parse(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate() }.getOrNull() }
-        "Restored the complete backup" + (day?.let { " from $it" } ?: "") + "."
+        buildString {
+            append("Restored the complete backup" + (day?.let { " from $it" } ?: "") + ".")
+            if (restored.images > 0) append(" ${restored.images} ${if (restored.images == 1) "image" else "images"} put in the images folder.")
+            if (restored.imagesLeft > 0) append(" ${restored.imagesLeft} ${if (restored.imagesLeft == 1) "image wasn't" else "images weren't"} put back.")
+        }
     }
 
     fun deleteEverything() = run("Delete failed") {

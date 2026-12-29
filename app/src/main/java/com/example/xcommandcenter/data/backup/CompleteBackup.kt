@@ -51,14 +51,22 @@ class CompleteBackup(
     private val context: Context,
     private val database: AppDatabase,
     private val reminders: ReminderRepository,
+    /** The images folder (§2.100); its files go in the backup's `images/`. */
+    private val images: () -> com.example.xcommandcenter.data.repository.ImageRepository? = { null },
 ) {
     private val work get() = File(context.cacheDir, "complete-backup")
 
     /**
      * Writes a complete backup to [out], with [extra] entries after its own (the web app's
-     * snapshot, §2.94; restoring ignores them). Returns how many rows went in.
+     * snapshot, §2.94; restoring ignores them). With [withImages], the image files that items or
+     * the recycle bin name go in `images/` (§2.100); one missing from the folder is left out.
+     * Returns how many rows went in.
      */
-    suspend fun write(out: OutputStream, extra: Map<String, ByteArray> = emptyMap()): Int = withContext(Dispatchers.IO) {
+    suspend fun write(out: OutputStream, extra: Map<String, ByteArray> = emptyMap(), withImages: Boolean = false): Int = withContext(Dispatchers.IO) {
+        val repo = images()
+        val pictures: List<Pair<String, Uri>> = if (withImages && repo != null) {
+            repo.keptNames().sorted().mapNotNull { name -> repo.uriOf(name)?.let { name to it } }
+        } else emptyList()
         val dir = fresh()
         try {
             val file = File(dir, DB_ENTRY)
@@ -85,7 +93,7 @@ class CompleteBackup(
             val settings = encodeSettings(context.settingsStore.data.first())
             ZipOutputStream(out).use { zip ->
                 zip.putNextEntry(ZipEntry(MANIFEST))
-                zip.write(manifest().toString(2).toByteArray())
+                zip.write(manifest().put("images", pictures.size).toString(2).toByteArray())
                 zip.closeEntry()
                 zip.putNextEntry(ZipEntry(DB_ENTRY))
                 file.inputStream().use { it.copyTo(zip) }
@@ -93,6 +101,14 @@ class CompleteBackup(
                 zip.putNextEntry(ZipEntry(SETTINGS))
                 zip.write(settings.toString(2).toByteArray())
                 zip.closeEntry()
+                pictures.forEach { (name, uri) ->
+                    val input = runCatching { context.contentResolver.openInputStream(uri) }.getOrNull() ?: return@forEach
+                    input.use {
+                        zip.putNextEntry(ZipEntry(IMAGES + name))
+                        it.copyTo(zip)
+                        zip.closeEntry()
+                    }
+                }
                 extra.forEach { (name, bytes) ->
                     zip.putNextEntry(ZipEntry(name))
                     zip.write(bytes)
@@ -105,13 +121,32 @@ class CompleteBackup(
         }
     }
 
+    /** Writes a complete backup, images included, to the file at [uri]. */
     suspend fun write(uri: Uri): Int {
         val out = context.contentResolver.openOutputStream(uri, "wt") ?: error("Can't write to the chosen file")
-        return out.use { write(it) }
+        return out.use { write(it, withImages = true) }
     }
 
-    /** What a restore brought back. */
-    data class Restored(val rows: Int, val createdAt: String?)
+    /**
+     * What a restore brought back: [images] files put in the images folder, [imagesLeft] in the
+     * backup but not put back (no folder was given, or the folder couldn't be written to).
+     */
+    data class Restored(val rows: Int, val createdAt: String?, val images: Int = 0, val imagesLeft: Int = 0)
+
+    /** How many images the backup at [uri] carries, from its manifest; 0 for an older backup or one that can't be read. */
+    suspend fun imageCount(uri: Uri): Int = withContext(Dispatchers.IO) {
+        runCatching {
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                ZipInputStream(input).use { zip ->
+                    while (true) {
+                        val entry = zip.nextEntry ?: break
+                        if (entry.name == MANIFEST) return@runCatching JSONObject(zip.readBounded(MAX_TEXT).decodeToString()).optInt("images", 0)
+                    }
+                    0
+                }
+            } ?: 0
+        }.getOrDefault(0)
+    }
 
     /**
      * Replaces every row and setting with the backup in [input]. The file is read and checked in
@@ -119,10 +154,11 @@ class CompleteBackup(
      * daily backup's own settings (its folder, what it saves, how many it keeps) are this phone's
      * and stay as they are: Android ties access to the folder to this install.
      */
-    suspend fun restore(input: InputStream): Restored = withContext(Dispatchers.IO) {
+    suspend fun restore(input: InputStream, imagesFolder: Uri? = null): Restored = withContext(Dispatchers.IO) {
         val dir = fresh()
         try {
             val file = File(dir, DB_ENTRY)
+            val staged = File(dir, "images").apply { mkdirs() }
             var manifest: JSONObject? = null
             var settings: JSONObject? = null
             var sawDb = false
@@ -135,6 +171,13 @@ class CompleteBackup(
                         DB_ENTRY -> {
                             file.outputStream().use { out -> zip.copyBounded(out, MAX_DB) }
                             sawDb = true
+                        }
+                        else -> {
+                            // Only this app's image names: nothing else is written, and no path leaves the folder.
+                            val name = entry.name.removePrefix(IMAGES)
+                            if (entry.name.startsWith(IMAGES) && com.example.xcommandcenter.data.repository.ImageRepository.OURS.matches(name)) {
+                                File(staged, name).outputStream().use { out -> zip.copyBounded(out, MAX_IMAGE) }
+                            }
                         }
                     }
                 }
@@ -179,15 +222,24 @@ class CompleteBackup(
                 kept.forEach { (key, value) -> prefs.putAny(key, value) }
             }
             reminders.rescheduleAll()
-            Restored(rows, m.optString("createdAt").ifEmpty { null })
+            val pictures = staged.listFiles().orEmpty().sortedBy { it.name }
+            var put = 0
+            val repo = images()
+            if (pictures.isNotEmpty() && imagesFolder != null && repo != null) {
+                runCatching { repo.setFolder(imagesFolder) }
+                for (picture in pictures) {
+                    if (runCatching { repo.putFile(picture.name, picture.readBytes()) }.isSuccess) put++
+                }
+            }
+            Restored(rows, m.optString("createdAt").ifEmpty { null }, put, pictures.size - put)
         } finally {
             dir.deleteRecursively()
         }
     }
 
-    suspend fun restore(uri: Uri): Restored {
+    suspend fun restore(uri: Uri, imagesFolder: Uri? = null): Restored {
         val input = context.contentResolver.openInputStream(uri) ?: throw ImportException("The chosen file can't be opened.")
-        return input.use { restore(it) }
+        return input.use { restore(it, imagesFolder) }
     }
 
     private fun fresh(): File = work.apply { deleteRecursively(); mkdirs() }
@@ -231,6 +283,8 @@ class CompleteBackup(
         private const val SEQUENCE = "sqlite_sequence"
         private const val MAX_TEXT = 16L shl 20
         private const val MAX_DB = 1L shl 30
+        private const val IMAGES = "images/"
+        private const val MAX_IMAGE = 64L shl 20
         const val NOT_ONE = "This file isn't a Manage Everything complete backup. Nothing was restored."
         const val NEWER = "This backup was made by a newer version of the app. Update the app, then restore it. Nothing was restored."
 

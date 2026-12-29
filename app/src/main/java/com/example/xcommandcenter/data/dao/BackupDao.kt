@@ -27,6 +27,7 @@ import com.example.xcommandcenter.data.entity.LinkEntity
 import com.example.xcommandcenter.data.entity.NoteEntity
 import com.example.xcommandcenter.data.entity.NoteListItemEntity
 import com.example.xcommandcenter.data.entity.IdeaListItemEntity
+import com.example.xcommandcenter.data.entity.ImageEntity
 import com.example.xcommandcenter.data.entity.PlanEntity
 import com.example.xcommandcenter.data.entity.QuoteEntity
 import com.example.xcommandcenter.data.db.AppDatabase
@@ -71,6 +72,7 @@ interface BackupDao {
     suspend fun snapshot(): BackupData = BackupData(
         tasks(), habits(), habitMarks(), plans(), notes(), books(), chapters(), quotes(), links(), tags(), itemTags(), checklistItems(), noteListItems(),
         reminders(), blocks(), schedules(), people(), personProfiles(), personItems(), ideas(), linkLabels(), glossary(), ideaListItems(),
+        images(),
     )
 
     @Insert suspend fun insertTasks(rows: List<TaskEntity>)
@@ -125,6 +127,8 @@ interface BackupDao {
 
     @Query("DELETE FROM kept_findings") suspend fun deleteKeptFindings()
     @Query("DELETE FROM images") suspend fun deleteImages()
+    @Query("SELECT * FROM images ORDER BY ownerType, ownerId, position, id") suspend fun images(): List<ImageEntity>
+    @Insert suspend fun insertImages(rows: List<ImageEntity>)
     @Query("DELETE FROM item_levels") suspend fun deleteItemLevels()
 
     @Transaction
@@ -180,6 +184,8 @@ interface BackupDao {
      */
     @Transaction
     suspend fun replaceAll(data: BackupData) {
+        // A workbook without an Images sheet (from before §2.100) keeps the images there are.
+        val keptImages = if (data.images == null) images() else null
         deleteAll()
         insertTasks(data.tasks)
         insertChecklistItems(data.checklistItems)
@@ -213,6 +219,12 @@ interface BackupDao {
         insertTags(data.tags)
         insertItemTags(data.itemTags)
         insertReminders(data.reminders)
+        val owners = buildSet {
+            data.people.forEach { add(ItemRef(ItemType.PERSON, it.id)) }
+            data.ideas.forEach { add(ItemRef(ItemType.IDEA, it.id)) }
+            data.notes.forEach { add(ItemRef(ItemType.NOTE, it.id)) }
+        }
+        insertImages((data.images ?: keptImages.orEmpty()).filter { ItemRef(it.ownerType, it.ownerId) in owners }.map { if (data.images != null) it.copy(id = 0) else it })
     }
 
     @Insert suspend fun insertIdea(row: IdeaEntity): Long

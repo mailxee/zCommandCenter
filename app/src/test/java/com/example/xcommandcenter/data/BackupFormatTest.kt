@@ -13,6 +13,7 @@ import com.example.xcommandcenter.data.entity.ChapterEntity
 import com.example.xcommandcenter.data.entity.ChecklistItemEntity
 import com.example.xcommandcenter.data.entity.HabitEntity
 import com.example.xcommandcenter.data.entity.HabitMarkEntity
+import com.example.xcommandcenter.data.entity.ImageEntity
 import com.example.xcommandcenter.data.entity.ItemTagEntity
 import com.example.xcommandcenter.data.entity.LinkEntity
 import com.example.xcommandcenter.data.entity.NoteEntity
@@ -187,6 +188,21 @@ class BackupFormatTest {
     }
 
     @Test
+    fun `the Images sheet names each item's image files, and an older workbook has none`() {
+        val note = data.notes.first()
+        val images = listOf(
+            ImageEntity(id = 7, ownerType = ItemType.NOTE, ownerId = note.id, fileName = "note-${note.id}-00aa11.jpg", position = 1, createdAt = 0),
+            ImageEntity(ownerType = ItemType.NOTE, ownerId = 999, fileName = "note-999-00bb22.jpg", createdAt = 0),
+        )
+        val sheets = BackupFormat.toSheets(data.copy(images = images), TabOrder.default, zone)
+        val back = BackupFormat.fromSheets(sheets, zone)
+        // The image of a note that isn't in the workbook is left out.
+        assertEquals(listOf(Triple(ItemType.NOTE, note.id, "note-${note.id}-00aa11.jpg")), back.data.images!!.map { Triple(it.ownerType, it.ownerId, it.fileName) })
+        assertEquals(1, back.data.images.single().position)
+        assertNull(BackupFormat.fromSheets(sheets.filterNot { it.name == "Images" }, zone).data.images)
+    }
+
+    @Test
     fun `a workbook without the Link labels sheet brings plain links`() {
         val sheets = BackupFormat.toSheets(data, TabOrder.default, zone).filterNot { it.name == "Link labels" }
         val back = BackupFormat.fromSheets(sheets, zone).data
@@ -319,7 +335,7 @@ class BackupFormatTest {
     fun `sheets follow the tab order, then the extra sheets`() {
         val order = TabOrder.default.reversed()
         val names = BackupFormat.toSheets(data, order, zone).map { it.name }
-        assertEquals(order.map { it.tabLabel } + listOf("Checklists", "Note lists", "Idea lists", "Profiles", "Person items", "Chapters", "Habit history", "Links", "Link labels", "Tags", "Reminders", "Settings", "Schedules", "Glossary"), names)
+        assertEquals(order.map { it.tabLabel } + listOf("Checklists", "Note lists", "Idea lists", "Profiles", "Person items", "Chapters", "Habit history", "Links", "Link labels", "Tags", "Images", "Reminders", "Settings", "Schedules", "Glossary"), names)
     }
 
     @Test

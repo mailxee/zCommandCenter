@@ -51,6 +51,8 @@ fun PlanDetailScreen(
     onBack: () -> Unit,
     onOpen: (ItemRef) -> Unit,
     onCreateChild: (parentId: Long) -> Unit,
+    /** Adds a new task linked to the plan. */
+    onCreateTask: (planId: Long) -> Unit = {},
     viewModel: PlanDetailViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
     val id by viewModel.itemId.collectAsStateWithLifecycle()
@@ -60,6 +62,7 @@ fun PlanDetailScreen(
 
     val parent = all.firstOrNull { it.id == plan.parentId }
     val children = if (id == 0L) emptyList() else all.filter { it.parentId == id }
+    val tasks = viewModel.linkedCards.collectAsStateWithLifecycle().value.filter { it.entry.type == ItemType.TASK }
     // Read from the database, not the form: completion is saved immediately, outside the form.
     val completed = all.firstOrNull { it.id == id }?.completed ?: false
 
@@ -135,6 +138,32 @@ fun PlanDetailScreen(
                 }
                 TextButton(onClick = { onCreateChild(id) }, modifier = Modifier.padding(horizontal = 8.dp)) {
                     Text("Add child plan")
+                }
+            }
+
+            SectionTitle("Tasks")
+            Card(Modifier.fillMaxWidth()) {
+                if (tasks.isEmpty()) {
+                    Text("No linked tasks.", modifier = Modifier.padding(16.dp))
+                }
+                tasks.forEach { task ->
+                    ListItem(
+                        colors = clearListItemColors(),
+                        headlineContent = {
+                            val style = itemTextStyle(ItemType.TASK, LocalTextStyle.current)
+                            Text(
+                                task.text.title,
+                                style = style,
+                                textDecoration = TextDecoration.combine(
+                                    listOfNotNull(style.textDecoration, TextDecoration.LineThrough.takeIf { task.text.done }),
+                                ),
+                            )
+                        },
+                        modifier = Modifier.clickable { onOpen(ItemRef(ItemType.TASK, task.entry.id)) },
+                    )
+                }
+                TextButton(onClick = { onCreateTask(id) }, modifier = Modifier.padding(horizontal = 8.dp)) {
+                    Text("Add task")
                 }
             }
         }

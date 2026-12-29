@@ -49,12 +49,16 @@ object Routes {
     /** Optional start, in minutes of the day, for a new schedule block; -1 means none. */
     const val ARG_START = "start"
 
-    const val ITEM = "item/{$ARG_TYPE}/{$ARG_ID}?$ARG_PARENT={$ARG_PARENT}&$ARG_START={$ARG_START}"
+    /** Optional item ("TYPE:id") a new item is linked to once saved, such as the plan a new task is added from; empty for none. */
+    const val ARG_LINK = "link"
+
+    const val ITEM = "item/{$ARG_TYPE}/{$ARG_ID}?$ARG_PARENT={$ARG_PARENT}&$ARG_START={$ARG_START}&$ARG_LINK={$ARG_LINK}"
 
     fun item(ref: ItemRef): String = "item/${ref.type.name}/${ref.id}"
 
-    fun newItem(type: ItemType, parentId: Long? = null): String =
-        "item/${type.name}/0" + (parentId?.let { "?$ARG_PARENT=$it" } ?: "")
+    fun newItem(type: ItemType, parentId: Long? = null, link: ItemRef? = null): String =
+        "item/${type.name}/0" + listOfNotNull(parentId?.let { "$ARG_PARENT=$it" }, link?.let { "$ARG_LINK=${encodeRef(it)}" })
+            .joinToString("&").let { if (it.isEmpty()) "" else "?$it" }
 
     /** A new schedule block starting at [minute] of the day. */
     fun newBlock(minute: Int): String = "item/${ItemType.BLOCK.name}/0?$ARG_START=$minute"

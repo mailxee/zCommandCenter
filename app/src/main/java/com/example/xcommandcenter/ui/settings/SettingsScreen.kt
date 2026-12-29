@@ -115,6 +115,10 @@ fun SettingsScreen(
     val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         pendingRestore = uri
     }
+    // Cancelling the picker leaves the question open, so the restore isn't lost.
+    val restoreImagesFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+        if (tree != null) viewModel.restoreWithImages(tree)
+    }
     var editingStyle by rememberSaveable { mutableStateOf<String?>(null) }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(XLSX_MIME)) { uri ->
         uri?.let(viewModel::export)
@@ -380,9 +384,24 @@ fun SettingsScreen(
                 )
             },
             confirmButton = {
-                TextButton(onClick = { pendingRestore = null; viewModel.restoreComplete(uri) }) { Text("Restore") }
+                TextButton(onClick = { pendingRestore = null; viewModel.startRestore(uri) }) { Text("Restore") }
             },
             dismissButton = { TextButton(onClick = { pendingRestore = null }) { Text("Cancel") } },
+        )
+    }
+
+    viewModel.restoreImages?.let { (_, count) ->
+        AlertDialog(
+            onDismissRequest = viewModel::cancelRestoreImages,
+            title = { Text("Where should the images go?") },
+            text = {
+                Text(
+                    "This backup has $count ${if (count == 1) "image" else "images"}. Choose the folder to put them in, " +
+                        "or make a new one in the picker (for example in Documents). New images are saved there too.",
+                )
+            },
+            confirmButton = { TextButton(onClick = { restoreImagesFolder.launch(com.example.xcommandcenter.ui.common.documentsFolder) }) { Text("Choose folder") } },
+            dismissButton = { TextButton(onClick = { viewModel.restoreWithImages(null) }) { Text("Restore without images") } },
         )
     }
 
@@ -788,7 +807,9 @@ private fun DailyBackupSettings(viewModel: SettingsViewModel) {
             if (settings.lastRun > 0) {
                 val time = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(settings.lastRun))
                 Text(
-                    if (settings.lastError == null) "Last backup: $time" else "Last backup failed ($time): ${settings.lastError}",
+                    if (settings.lastError == null) {
+                        "Last backup: $time" + (if (settings.what.complete && settings.lastCompleteSize > 0) " · complete backup ${android.text.format.Formatter.formatShortFileSize(LocalContext.current, settings.lastCompleteSize)}, images included" else "")
+                    } else "Last backup failed ($time): ${settings.lastError}",
                     style = MaterialTheme.typography.bodySmall,
                     color = if (settings.lastError == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
                 )
