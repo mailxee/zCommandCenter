@@ -44,6 +44,8 @@ class LinkRepository(
     private val thinkRoute: Flow<ThinkRoute> = flowOf(ThinkRoute()),
     /** Keeps a moved idea or plan from becoming wider on the website (§2.101); null in tests. */
     private val levels: LevelRepository? = null,
+    /** Keeps each task and habit under one plan (§2.106); null in tests, where such links stay plain links. */
+    private val homes: PlanHomes? = null,
 ) {
 
     /**
@@ -115,12 +117,23 @@ class LinkRepository(
         }
 
     suspend fun link(a: ItemRef, b: ItemRef) {
-        if (a != b) dao.insert(LinkEntity.between(a, b))
+        if (a == b) return
+        if (moveUnder(a, b)) return
+        dao.insert(LinkEntity.between(a, b))
+    }
+
+    /** Linking a task or habit with a plan puts it under that plan, out of any other, with no label (§2.106). */
+    private suspend fun moveUnder(a: ItemRef, b: ItemRef): Boolean {
+        val homes = homes ?: return false
+        if (!PlanHomes.isMembership(a, b)) return false
+        if (a.type == ItemType.PLAN) homes.moveUnder(b, a.id) else homes.moveUnder(a, b.id)
+        return true
     }
 
     /** Links [subject] to [obj] with [labelId] reading from [subject]; an existing link gets the label. */
     suspend fun link(subject: ItemRef, obj: ItemRef, labelId: Long?) {
         if (subject == obj) return
+        if (moveUnder(subject, obj)) return
         val link = LinkEntity.labelled(subject, obj, labelId)
         dao.insert(link)
         dao.setLabel(link.aType, link.aId, link.bType, link.bId, link.labelId, link.labelFromA)
@@ -128,6 +141,7 @@ class LinkRepository(
 
     /** Sets the label of the link between [subject] and [obj], reading from [subject]; null makes it plain. */
     suspend fun setLabel(subject: ItemRef, obj: ItemRef, labelId: Long?) {
+        if (homes != null && PlanHomes.isMembership(subject, obj)) return
         val link = LinkEntity.labelled(subject, obj, labelId)
         dao.setLabel(link.aType, link.aId, link.bType, link.bId, link.labelId, link.labelFromA)
     }

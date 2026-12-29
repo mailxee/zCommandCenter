@@ -16,6 +16,8 @@ class PlanRepository(
     private val bin: RecycleBin? = null,
     /** Keeps a moved plan, or the plans under a deleted one, from becoming wider on the website (§2.101). */
     private val levels: LevelRepository? = null,
+    /** Moves a deleted plan's tasks and habits to its parent (§2.106); null in tests. */
+    private val homes: PlanHomes? = null,
 ) {
     fun observeAll(): Flow<List<PlanEntity>> = dao.observeAll()
 
@@ -37,9 +39,17 @@ class PlanRepository(
     suspend fun reorder(ids: List<Long>) = dao.reorder(ids)
 
     /** Returns the number of open subplans; the plan is completed only when that is 0. */
-    suspend fun complete(id: Long): Int = dao.complete(id).also { reminders.dropCarriedOfCompleted() }
+    /** A default plan (§2.106) is never completed: -1, and nothing changes. */
+    suspend fun complete(id: Long): Int {
+        if (dao.get(id)?.role != null) return -1
+        return dao.complete(id).also { reminders.dropCarriedOfCompleted() }
+    }
 
+    /** Completes the plan and everything below it; nothing, when that includes a default plan (§2.106). */
     suspend fun completeWithSubplans(id: Long) {
+        val all = dao.getAll()
+        val below = PlanTree.subtreeIds(id, all, { it.id }, { it.parentId })
+        if (all.any { it.id in below && it.role != null }) return
         dao.completeWithSubplans(id)
         reminders.dropCarriedOfCompleted()
     }
@@ -47,10 +57,21 @@ class PlanRepository(
     /** Also reopens completed ancestors, since a completed plan can't have open subplans. */
     suspend fun reopen(id: Long) = dao.reopen(id)
 
-    /** Also removes the reminders of what was deleted. */
-    suspend fun delete(id: Long) {
+    /**
+     * Also removes the reminders of what was deleted. Its tasks and habits move to its parent plan, or
+     * to a default plan at the top level (§2.106). A default plan isn't deleted: false.
+     */
+    suspend fun delete(id: Long): Boolean {
+        val plan = dao.get(id) ?: return false
+        if (plan.role != null) return false
+        homes?.rehomeChildrenOf(id, plan.parentId)
         levels?.pinChildren(ItemRef(ItemType.PLAN, id))
         bin.keeping(ItemRef(ItemType.PLAN, id)) { dao.delete(id) }
         reminders.removeOrphans()
+        return true
+    }
+
+    companion object {
+        const val DEFAULT_PLAN = "Tasks without a plan go here, so this plan can't be deleted or completed."
     }
 }

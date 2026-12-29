@@ -60,6 +60,7 @@ fun TaskDetailScreen(
             modifier = Modifier.fillMaxWidth(),
         )
         LinksInText(form.description)
+        com.example.xcommandcenter.ui.common.PlanHomeSection(viewModel, onOpen)
         TagsSection(viewModel)
         LevelSection(viewModel)
         LinkedItemsSection(viewModel, onOpen)

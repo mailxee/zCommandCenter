@@ -62,7 +62,10 @@ fun ItemIndexEntry.describe(): String? = when (type) {
 @Composable
 fun LinkedItemsSection(viewModel: ItemDetailViewModel, onOpen: (ItemRef) -> Unit) {
     HabitTimeDialog(viewModel.habitMarker)
-    val cards by viewModel.linkedCards.collectAsStateWithLifecycle()
+    // Being under a plan isn't shown as a link (§2.106): a task's or habit's page has its Plan
+    // section, and a plan's page its Tasks and Habits.
+    val membership = membershipTabs(viewModel.type)
+    val cards = viewModel.linkedCards.collectAsStateWithLifecycle().value.filter { it.ref.type !in membership }
     val readings by viewModel.linkLabels.collectAsStateWithLifecycle()
     val labels by viewModel.labels.collectAsStateWithLifecycle()
     val terms by viewModel.terms.collectAsStateWithLifecycle()
@@ -114,6 +117,7 @@ fun LinkedItemsSection(viewModel: ItemDetailViewModel, onOpen: (ItemRef) -> Unit
         LinkPickerDialog(
             self = viewModel.ref,
             alreadyLinked = cards.map { it.ref }.toSet(),
+            excludeTabs = membership,
             search = viewModel::searchLinkTargets,
             chapters = viewModel::chaptersOf,
             tree = viewModel::treeOf,
@@ -140,6 +144,13 @@ fun LinkedItemsSection(viewModel: ItemDetailViewModel, onOpen: (ItemRef) -> Unit
     viewModel.linkedBlocked?.let {
         CompletePlanDialog(it, viewModel::completeLinkedWithSubplans, viewModel::dismissLinkedBlocked)
     }
+}
+
+/** The tabs whose links to an item of [type] mean being under a plan (§2.106). */
+fun membershipTabs(type: ItemType): Set<ItemType> = when (type) {
+    ItemType.TASK, ItemType.HABIT -> setOf(ItemType.PLAN)
+    ItemType.PLAN -> setOf(ItemType.TASK, ItemType.HABIT)
+    else -> emptySet()
 }
 
 /**
@@ -192,7 +203,7 @@ private fun LinkedCard(
                 { Checkbox(checked = control.completed, onCheckedChange = { viewModel.setLinkedTaskCompleted(card.ref.id, it) }) }
             }
             is CardControl.Plan -> {
-                { Checkbox(checked = control.plan.completed, onCheckedChange = { viewModel.setLinkedPlanCompleted(control.plan, it) }) }
+                { Checkbox(checked = control.plan.completed, onCheckedChange = { viewModel.setLinkedPlanCompleted(control.plan, it) }, enabled = control.plan.role == null) }
             }
             else -> null
         },
@@ -239,8 +250,13 @@ fun LinkPickerDialog(
     tree: (ItemType) -> Flow<List<TreeNode>>,
     onPick: (ItemIndexEntry) -> Unit,
     onDismiss: () -> Unit,
+    /** Tabs not offered. */
+    excludeTabs: Set<ItemType> = emptySet(),
+    /** Starts in this tab, with no way to change it, under [onlyTitle]. */
+    onlyTab: ItemType? = null,
+    onlyTitle: String? = null,
 ) {
-    var tab by rememberSaveable { mutableStateOf<ItemType?>(null) }
+    var tab by rememberSaveable { mutableStateOf(onlyTab) }
     var query by rememberSaveable { mutableStateOf("") }
     // In the Books tab, the book picked first; its chapters (and the whole book) are then offered.
     var bookId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -250,14 +266,14 @@ fun LinkPickerDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(tab?.let { if (it == ItemType.BOOK) "Link a book or chapter" else "Link a ${it.singular.lowercase()}" } ?: "Link to which tab?")
+            Text(onlyTitle ?: tab?.let { if (it == ItemType.BOOK) "Link a book or chapter" else "Link a ${it.singular.lowercase()}" } ?: "Link to which tab?")
         },
         text = {
             val selected = tab
             if (selected == null) {
                 Column {
                     val hidden = LocalHiddenTabs.current
-                    ItemType.tabs.filter { it !in hidden }.forEach { option ->
+                    ItemType.tabs.filter { it !in hidden && it !in excludeTabs }.forEach { option ->
                         ListItem(
                             colors = clearListItemColors(),
                             headlineContent = { Text(option.tabLabel, style = itemTextStyle(option, LocalTextStyle.current)) },
@@ -332,7 +348,7 @@ fun LinkPickerDialog(
         confirmButton = {
             when {
                 bookStep != null -> TextButton(onClick = { bookId = null; query = "" }) { Text("Back to books") }
-                tab != null -> TextButton(onClick = { tab = null; query = "" }) { Text("Change tab") }
+                tab != null && onlyTab == null -> TextButton(onClick = { tab = null; query = "" }) { Text("Change tab") }
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },

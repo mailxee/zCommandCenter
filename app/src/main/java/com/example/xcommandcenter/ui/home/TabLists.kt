@@ -384,7 +384,8 @@ private fun PlanRow(
         shape = shape,
         outline = outline,
         leading = {
-            Checkbox(checked = plan.completed, onCheckedChange = { viewModel.setPlanCompleted(plan, it) })
+            // A default plan (§2.106) is never completed.
+            Checkbox(checked = plan.completed, onCheckedChange = { viewModel.setPlanCompleted(plan, it) }, enabled = plan.role == null)
         },
         trailing = dragHandle ?: {
             if (row.hasChildren) {

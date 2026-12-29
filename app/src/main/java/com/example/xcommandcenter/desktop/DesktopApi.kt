@@ -385,6 +385,7 @@ class DesktopApi(
                     if (completed) {
                         val open = c.planRepository.complete(saved)
                         if (open > 0) warning = "It has $open open ${if (open == 1) "subplan" else "subplans"}, so it wasn't completed."
+                        if (open < 0) warning = com.example.xcommandcenter.data.repository.PlanRepository.DEFAULT_PLAN
                     } else c.planRepository.reopen(saved)
                 }
                 saved
@@ -457,7 +458,7 @@ class DesktopApi(
         when (ref.type) {
             ItemType.TASK -> c.taskRepository.delete(ref.id)
             ItemType.HABIT -> c.habitRepository.delete(ref.id)
-            ItemType.PLAN -> c.planRepository.delete(ref.id)
+            ItemType.PLAN -> if (!c.planRepository.delete(ref.id)) throw Invalid(com.example.xcommandcenter.data.repository.PlanRepository.DEFAULT_PLAN)
             ItemType.NOTE -> c.noteRepository.delete(ref.id)
             ItemType.BOOK -> c.bookRepository.delete(ref.id)
             ItemType.QUOTE -> c.quoteRepository.delete(ref.id)

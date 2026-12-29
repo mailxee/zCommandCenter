@@ -128,6 +128,7 @@ import com.example.xcommandcenter.data.entity.TaskEntity
     // 21: images with people, ideas and notes.
     // 22: who may see each item on the website (only levels chosen on purpose are stored).
     // 23: the Decisions tab.
+    // 24: the two default plans (every task and habit under one plan).
     version = AppDatabase.VERSION,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -151,6 +152,7 @@ import com.example.xcommandcenter.data.entity.TaskEntity
         AutoMigration(from = 20, to = 21),
         AutoMigration(from = 21, to = 22),
         AutoMigration(from = 22, to = 23),
+        AutoMigration(from = 23, to = 24),
     ],
 )
 @TypeConverters(Converters::class)
@@ -176,6 +178,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun imageDao(): ImageDao
     abstract fun levelDao(): LevelDao
     abstract fun decisionDao(): DecisionDao
+    abstract fun planHomeDao(): com.example.xcommandcenter.data.dao.PlanHomeDao
 
     /** Moves each task's and habit's single reminder into the new reminders table. */
     class CopyReminders : AutoMigrationSpec {
@@ -201,7 +204,7 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         /** The schema version; also reported to apps that read the shared data (see `ShareProvider`). */
-        const val VERSION = 23
+        const val VERSION = 24
 
         /** The upgrades Room can't write itself; the rest are the auto-migrations above. */
         val MIGRATIONS = arrayOf(GoalsToVisions.MIGRATION_15_16)

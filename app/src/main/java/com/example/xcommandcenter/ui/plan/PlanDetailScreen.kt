@@ -62,7 +62,11 @@ fun PlanDetailScreen(
 
     val parent = all.firstOrNull { it.id == plan.parentId }
     val children = if (id == 0L) emptyList() else all.filter { it.parentId == id }
-    val tasks = viewModel.linkedCards.collectAsStateWithLifecycle().value.filter { it.entry.type == ItemType.TASK }
+    val linked = viewModel.linkedCards.collectAsStateWithLifecycle().value
+    val tasks = linked.filter { it.entry.type == ItemType.TASK }
+    val habits = linked.filter { it.entry.type == ItemType.HABIT }
+    // A default plan (§2.106) takes what has no plan: it can't be deleted or completed.
+    val role = all.firstOrNull { it.id == id }?.role
     // Read from the database, not the form: completion is saved immediately, outside the form.
     val completed = all.firstOrNull { it.id == id }?.completed ?: false
 
@@ -71,8 +75,9 @@ fun PlanDetailScreen(
         viewModel = viewModel,
         onBack = onBack,
         onSave = viewModel::save,
-        onDelete = if (id == 0L) null else viewModel::delete,
-        deleteWarning = "Its child plans move up one level. All of its links are removed.",
+        onDelete = if (id == 0L || role != null) null else viewModel::delete,
+        deleteWarning = "Its child plans move up one level, and its tasks and habits go to the plan above it " +
+            "(or ${com.example.xcommandcenter.domain.PlanRole.REST.title} at the top level). All of its other links are removed.",
     ) {
         OutlinedTextField(
             value = plan.title,
@@ -93,7 +98,13 @@ fun PlanDetailScreen(
         TagsSection(viewModel)
         LevelSection(viewModel)
         LinkedItemsSection(viewModel, onOpen)
-        if (id != 0L) {
+        if (role != null) {
+            Text(
+                if (role == com.example.xcommandcenter.domain.PlanRole.RECURRING) "Default plan: repeating tasks with no plan of their own go here. It can be renamed or moved, but not deleted or completed."
+                else "Default plan: tasks and habits with no plan of their own go here. It can be renamed or moved, but not deleted or completed.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        } else if (id != 0L) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = completed, onCheckedChange = viewModel::setCompleted)
                 Text("Completed")
@@ -144,7 +155,7 @@ fun PlanDetailScreen(
             SectionTitle("Tasks")
             Card(Modifier.fillMaxWidth()) {
                 if (tasks.isEmpty()) {
-                    Text("No linked tasks.", modifier = Modifier.padding(16.dp))
+                    Text("No tasks under this plan.", modifier = Modifier.padding(16.dp))
                 }
                 tasks.forEach { task ->
                     ListItem(
@@ -164,6 +175,19 @@ fun PlanDetailScreen(
                 }
                 TextButton(onClick = { onCreateTask(id) }, modifier = Modifier.padding(horizontal = 8.dp)) {
                     Text("Add task")
+                }
+            }
+
+            if (habits.isNotEmpty()) {
+                SectionTitle("Habits")
+                Card(Modifier.fillMaxWidth()) {
+                    habits.forEach { habit ->
+                        ListItem(
+                            colors = clearListItemColors(),
+                            headlineContent = { Text(habit.text.title, style = itemTextStyle(ItemType.HABIT, LocalTextStyle.current)) },
+                            modifier = Modifier.clickable { onOpen(ItemRef(ItemType.HABIT, habit.entry.id)) },
+                        )
+                    }
                 }
             }
         }

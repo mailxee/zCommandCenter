@@ -2200,6 +2200,42 @@ pre-mortem (Klein) and one-way/two-way doors.
   all their rows. The website never gets them (`VisibilityRules` caps them at Phone only, and the
   page has no Website section). The desktop pages leave them out until a later build.
 
+
+### 2.106 Every task and habit under one plan
+
+Decided with Zeeshan on 29 Dec 2026, after looking at his backup: every open task was already under
+exactly one plan, "Rest of the tasks" held the 21 with nowhere else to go (14 of them repeating), and
+the labels on plan–task links ("supports", "depends on") only ever meant "belongs to". Both tabs stay
+as they are.
+
+- **One plan each.** Every task and habit sits under exactly one plan or sub-plan. Being under a plan
+  is still a link (so the map, link mode, the website, the desktop pages and backups show it as
+  before), but it has no label, and putting an item under another plan moves it: `LinkRepository.link`
+  hands any plan–task or plan–habit link to `PlanHomes.moveUnder`, and `setLabel` ignores them.
+  Rejected: a `planId` column on tasks and habits, cleaner on paper, but every reader of plan links
+  (Plans tab, map, network, website copy, desktop) would have to change, and old workbooks with it.
+- **Two default plans** (`PlanEntity.role`, `domain/PlanRole`, database 24): **Rest of the tasks** takes
+  a task or habit with no plan, **Recurring tasks** a repeating task with none. They are found by
+  name the first time (his "Rest of the tasks" kept its id) or made at the top level, can be renamed
+  and moved, but not deleted or completed (`PlanRepository` refuses; the Completed box and Delete are
+  not offered; the desktop pages get the reason). The first time the Recurring plan exists, the
+  repeating tasks waiting in Rest of the tasks move to it; after that nothing moves by itself, so a
+  repeating task can live under a plan of its own (Labs for self under Physical Health).
+- **Kept true after any change** (`PlanHomes.ensure`, run by `start` from `XCommandCenterApp` 0.3 s after
+  tasks, habits, plans or links change, whatever made the change: a page, the bin, a workbook, the
+  desktop): an item with no plan goes to a default one; an item under several keeps one (a plan of
+  its own over a default, then the newest link, so a picker choice wins and an old link coming back
+  from the bin doesn't); a label on a membership is removed; a completed default plan is reopened.
+- **Deleting a plan** moves its tasks and habits to the plan above it, or to the default plans when it
+  was at the top (`PlanHomes.rehomeChildrenOf`); its child plans move up as before.
+- **Pages.** A task's and a habit's page have a **Plan** section (the plan with the plans above it,
+  "Learn joy › Become a writer", and Change, which opens the plan outline of the link picker); a new
+  one chosen from its plan's "Add task" starts there. "Linked items" no longer lists the plan, and the
+  link picker no longer offers Plans on these pages, or Tasks and Habits on a plan's page, which has
+  Tasks and Habits sections instead.
+- **Backups:** the Plans sheet has a "Default for" column ("Tasks without a plan", "Repeating tasks");
+  a workbook without it gets its default plans found by name on import.
+
 ---
 
 ## 4. Files

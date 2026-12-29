@@ -5,6 +5,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.example.xcommandcenter.domain.PlanRole
 import com.example.xcommandcenter.domain.Priority
 
 /** Plans form a tree through [parentId]; null means a top-level plan. [sortOrder] orders siblings. */
@@ -32,4 +33,6 @@ data class PlanEntity(
     @ColumnInfo(defaultValue = "0") val sortOrder: Int = 0,
     /** How important the item is; Medium unless set. Tabs can sort and filter by it. */
     @ColumnInfo(defaultValue = "MEDIUM") val priority: Priority = Priority.MEDIUM,
+    /** Set on the two plans that take tasks and habits with no plan (§2.106); they can't be deleted or completed. */
+    val role: PlanRole? = null,
 )

@@ -62,9 +62,11 @@ class AppContainer(context: Context) {
     val mapPrefsRepository = MapPrefsRepository(context)
     /** Who may see each item on the website (§2.101). */
     val levelRepository = com.example.xcommandcenter.data.repository.LevelRepository(database.levelDao(), database.linkDao())
+    /** Keeps every task and habit under one plan (§2.106). */
+    val planHomes = com.example.xcommandcenter.data.repository.PlanHomes(database)
     val linkRepository = LinkRepository(
         database.linkDao(), routePrefsRepository.route, modeRepository.mode, modeRepository.tabModes,
-        routePrefsRepository.thinkRoute, levelRepository,
+        routePrefsRepository.thinkRoute, levelRepository, planHomes,
     )
     val tagRepository = TagRepository(database.tagDao())
     val reminderPrefsRepository = ReminderPrefsRepository(context)
@@ -85,7 +87,7 @@ class AppContainer(context: Context) {
         tagRepository.removeByName(ItemRef(ItemType.TASK, id), TaskArchive.TAG)
     }
     val habitRepository = HabitRepository(database.habitDao(), reminderRepository, bin = recycleBin)
-    val planRepository = PlanRepository(database.planDao(), reminderRepository, bin = recycleBin, levels = levelRepository)
+    val planRepository = PlanRepository(database.planDao(), reminderRepository, bin = recycleBin, levels = levelRepository, homes = planHomes)
     val noteRepository = NoteRepository(database.noteDao(), reminderRepository, bin = recycleBin)
     val bookRepository = BookRepository(database.bookDao(), reminderRepository, bin = recycleBin)
     val quoteRepository = QuoteRepository(database.quoteDao(), reminderRepository, bin = recycleBin)

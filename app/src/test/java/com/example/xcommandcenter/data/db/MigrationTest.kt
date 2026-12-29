@@ -207,7 +207,7 @@ class MigrationTest {
     private fun SupportSQLiteDatabase.text(sql: String): String? = query(sql).use { c -> if (c.moveToFirst()) c.getString(0) else null }
 
     private companion object {
-        const val LATEST = 23
+        const val LATEST = 24
         const val DB = "migration-test"
     }
 }

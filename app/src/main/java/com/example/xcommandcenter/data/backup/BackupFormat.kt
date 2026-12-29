@@ -40,6 +40,7 @@ import com.example.xcommandcenter.domain.ItemStyle
 import com.example.xcommandcenter.domain.ItemStyles
 import com.example.xcommandcenter.domain.ItemType
 import com.example.xcommandcenter.domain.PlanTree
+import com.example.xcommandcenter.domain.PlanRole
 import com.example.xcommandcenter.domain.Priority
 import com.example.xcommandcenter.domain.Recurrence
 import com.example.xcommandcenter.domain.RecurrenceType
@@ -198,11 +199,11 @@ object BackupFormat {
             ),
             ItemType.PLAN to Sheet(
                 ItemType.PLAN.tabLabel,
-                listOf(listOf("ID", "Title", "Description", "Parent ID", "Completed", "Created", "Order", "Priority")) +
+                listOf(listOf("ID", "Title", "Description", "Parent ID", "Completed", "Created", "Order", "Priority", "Default for")) +
                     data.plans.map {
                         listOf(
                             it.id.toString(), it.title, it.description, it.parentId?.toString().orEmpty(), bool(it.completed), time(it.createdAt),
-                            it.sortOrder.toString(), it.priority.label,
+                            it.sortOrder.toString(), it.priority.label, it.role?.let(::roleText).orEmpty(),
                         )
                     },
             ),
@@ -502,6 +503,7 @@ object BackupFormat {
             PlanEntity(
                 id = r.id(), title = r.required("Title"), description = r.text("Description"), parentId = r.long("Parent ID"),
                 completed = r.bool("Completed"), createdAt = r.dateTime("Created") ?: now, sortOrder = r.order(), priority = r.priority(),
+                role = r.enum("Default for", PlanRole.entries, ::roleText),
             )
         }.withIds(ItemType.PLAN.tabLabel) { p, id -> p.copy(id = id) }
         val plans = consistentPlans(rawPlans)
@@ -1003,3 +1005,9 @@ data class BackupSettings(
 private fun RecurrenceType?.usesDayOfMonth() = this == RecurrenceType.MONTHLY || this == RecurrenceType.EVERY_N_MONTHS
 
 private fun RecurrenceType?.usesWeekdays() = this == RecurrenceType.WEEKLY || this == RecurrenceType.EVERY_N_WEEKS
+
+/** The Plans sheet's "Default for" column (§2.106); a workbook without it gets its default plans found by name. */
+private fun roleText(role: PlanRole): String = when (role) {
+    PlanRole.REST -> "Tasks without a plan"
+    PlanRole.RECURRING -> "Repeating tasks"
+}

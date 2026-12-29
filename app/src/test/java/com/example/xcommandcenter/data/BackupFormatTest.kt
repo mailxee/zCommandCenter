@@ -71,7 +71,7 @@ class BackupFormatTest {
         habitMarks = listOf(HabitMarkEntity(1, LocalDate.of(2026, 10, 1)), HabitMarkEntity(1, LocalDate.of(2026, 10, 2), markedAt = created + 5_000, minutes = 25)),
         plans = listOf(
             PlanEntity(2, "Child", parentId = 1, completed = true, createdAt = created, priority = Priority.HIGH),
-            PlanEntity(1, "Parent", completed = true, createdAt = created),
+            PlanEntity(1, "Parent", completed = true, createdAt = created, role = com.example.xcommandcenter.domain.PlanRole.REST),
         ),
         notes = listOf(NoteEntity(1, "", "Body only", created, sortOrder = -2, priority = Priority.HIGH)),
         books = listOf(BookEntity(1, "Atomic Habits", "James Clear", "", created, readCount = 2, internalized = true, priority = Priority.HIGH)),

@@ -170,6 +170,7 @@ fun HabitDetailScreen(
         )
         LinksInText(habit.notes)
         PriorityField(habit.priority) { p -> viewModel.update { it.copy(priority = p) } }
+        com.example.xcommandcenter.ui.common.PlanHomeSection(viewModel, onOpen)
         TagsSection(viewModel)
         LevelSection(viewModel)
         LinkedItemsSection(viewModel, onOpen)

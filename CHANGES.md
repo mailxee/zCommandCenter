@@ -4,6 +4,20 @@ The design record is ARCHITECTURE.md (one section per decision, with the alterna
 This file says what changed, why, where things stand and how to build, so any Claude session
 (Claude Code, Claude desktop or Claude Duet) can take over.
 
+## 2026-12-30: Manage Everything 1.23, every task and habit under one plan (ARCHITECTURE §2.106)
+
+Made in Claude Code, at Zeeshan's request ("all tasks need to go under a plan or sub plan … get rid of the
+link types … Add a default plan for recurring tasks as well"; habits too).
+- A task or habit is under exactly one plan, with no link label; choosing another plan moves it. Its page has
+  a Plan section with Change; the plan is no longer among its linked items.
+- Default plans "Rest of the tasks" (his existing plan, found by name) and "Recurring tasks" (made, and the
+  14 repeating tasks in Rest of the tasks moved to it once). They can't be deleted or completed.
+- Deleting a plan moves its tasks and habits to the plan above it, else to a default plan.
+- Database 24 (`plans.role`); the Plans sheet gains "Default for". `PlanHomes` keeps all this true after any change.
+- Tests: `PlanHomesTest`; a backup round trip with a default plan. 397 tests pass. Tried on the 28 Dec backup:
+  Rest of the tasks keeps 6 open one-off tasks, 4 done ones and 3 habits; Recurring tasks gets 14 open repeating
+  tasks and 1 done one; every other plan is unchanged.
+
 ## 2026-12-30: Manage Everything 1.22, the Decisions tab (ARCHITECTURE §2.105)
 
 Made in Claude Code, at Zeeshan's request ("Start with journal plus structured options, in Think mode").

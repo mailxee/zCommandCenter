@@ -59,6 +59,38 @@ abstract class ItemDetailViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /**
+     * For a task or habit: the plan it is under (§2.106), with the plans above it, top first. A new
+     * item shows the plan chosen for it, which it is put under when first saved.
+     */
+    private val pendingPlanId = MutableStateFlow(
+        Routes.parseRef(savedStateHandle.get<String>(Routes.ARG_LINK))?.takeIf { it.type == ItemType.PLAN }?.id,
+    )
+
+    val homePlan: StateFlow<List<ItemIndexEntry>> = combine(_itemId, pendingPlanId, ::Pair)
+        .flatMapLatest { (id, pending) ->
+            if (type != ItemType.TASK && type != ItemType.HABIT) return@flatMapLatest flowOf(emptyList())
+            combine(
+                if (id == 0L) flowOf(emptyList()) else links.observeLinked(ItemRef(type, id)),
+                links.observeIndex(), links.tree(ItemType.PLAN),
+            ) { linked, index, tree ->
+                val planId = if (id == 0L) pending else linked.firstOrNull { it.type == ItemType.PLAN }?.id
+                val titles = index.filter { it.type == ItemType.PLAN }.associateBy { it.id }
+                val parents = tree.associate { it.id to it.parentId }
+                generateSequence(planId) { parents[it] }.take(50).mapNotNull { titles[it] }.toList().reversed()
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Puts this task or habit under [planId] at once, or, when it is new, on its first save. */
+    fun choosePlan(planId: Long) {
+        if (itemId.value == 0L) pendingPlanId.value = planId
+        else viewModelScope.launch { links.link(ref, ItemRef(ItemType.PLAN, planId)) }
+    }
+
+    /** Plans for the plan picker, as the link picker shows them. */
+    fun searchPlans(query: String): Flow<List<ItemIndexEntry>> = links.search(ItemType.PLAN, query)
+
     /** Cards for the items linked to [owner], another item shown on this page (a book's chapter). */
     protected fun linkedCardsOf(owner: ItemRef): Flow<List<ItemCardData>> = cards.cardsFor(owner, links.observeLinked(owner))
 
@@ -230,7 +262,12 @@ abstract class ItemDetailViewModel(
         if (_itemId.value == 0L) {
             links.joinNetwork(ItemRef(type, id))
             // Added from another item, such as a task from its plan: linked to it.
-            Routes.parseRef(savedStateHandle.get<String>(Routes.ARG_LINK))?.let { links.link(ItemRef(type, id), it) }
+            val pending = pendingPlanId.value
+            Routes.parseRef(savedStateHandle.get<String>(Routes.ARG_LINK))
+                ?.takeUnless { pending != null && it.type == ItemType.PLAN }
+                ?.let { links.link(ItemRef(type, id), it) }
+            // A task or habit goes under the plan chosen for it (§2.106).
+            if (pending != null) links.link(ItemRef(type, id), ItemRef(ItemType.PLAN, pending))
         }
         cleanReminders = reminders
         _itemId.value = id

@@ -22,6 +22,8 @@ class XCommandCenterApp : Application() {
         container.applicationScope.launch { container.recycleBin.purge() }
         // Tells an allowed Manage Everything Pi app when the data changes (§2.94).
         container.changeNotice.start()
+        // Every task and habit under one plan, the default plans there (§2.106), after every change.
+        container.planHomes.start(container.applicationScope)
         // Desktop access stays on until turned off (§2.103): started again if Android stopped it. Android
         // refuses this while the app is in the background, so it may wait for the next reboot or Settings.
         container.applicationScope.launch {
