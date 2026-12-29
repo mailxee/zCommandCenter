@@ -203,6 +203,26 @@ class BackupFormatTest {
     }
 
     @Test
+    fun `the Levels sheet keeps the website levels chosen, and an older workbook has none`() {
+        val note = data.notes.first()
+        val task = data.tasks.first()
+        val levels = listOf(
+            com.example.xcommandcenter.data.entity.ItemLevelEntity(ItemType.NOTE, note.id, com.example.xcommandcenter.domain.Visibility.PUBLIC),
+            com.example.xcommandcenter.data.entity.ItemLevelEntity(ItemType.TASK, task.id, com.example.xcommandcenter.domain.Visibility.PHONE),
+            com.example.xcommandcenter.data.entity.ItemLevelEntity(ItemType.NOTE, 999, com.example.xcommandcenter.domain.Visibility.ME),
+        )
+        val sheets = BackupFormat.toSheets(data.copy(levels = levels), TabOrder.default, zone)
+        val sheet = sheets.single { it.name == "Levels" }
+        // Written by label, so the workbook reads as the app does.
+        assertTrue(sheet.rows.drop(1).any { it.last() == "Phone only" })
+        val back = BackupFormat.fromSheets(sheets, zone)
+        // The level of a note that isn't in the workbook is left out.
+        assertEquals(levels.take(2).toSet(), back.data.levels!!.toSet())
+        assertEquals(1, back.skipped)
+        assertNull(BackupFormat.fromSheets(sheets.filterNot { it.name == "Levels" }, zone).data.levels)
+    }
+
+    @Test
     fun `a workbook without the Link labels sheet brings plain links`() {
         val sheets = BackupFormat.toSheets(data, TabOrder.default, zone).filterNot { it.name == "Link labels" }
         val back = BackupFormat.fromSheets(sheets, zone).data
@@ -335,7 +355,7 @@ class BackupFormatTest {
     fun `sheets follow the tab order, then the extra sheets`() {
         val order = TabOrder.default.reversed()
         val names = BackupFormat.toSheets(data, order, zone).map { it.name }
-        assertEquals(order.map { it.tabLabel } + listOf("Checklists", "Note lists", "Idea lists", "Profiles", "Person items", "Chapters", "Habit history", "Links", "Link labels", "Tags", "Images", "Reminders", "Settings", "Schedules", "Glossary"), names)
+        assertEquals(order.map { it.tabLabel } + listOf("Checklists", "Note lists", "Idea lists", "Profiles", "Person items", "Chapters", "Habit history", "Links", "Link labels", "Tags", "Images", "Levels", "Reminders", "Settings", "Schedules", "Glossary"), names)
     }
 
     @Test

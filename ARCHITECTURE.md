@@ -2105,6 +2105,20 @@ Rejected: a web app or a copy on a server (the user wants the phone's own data, 
 user asked for HTTPS); a library server such as Ktor or NanoHTTPD (more to keep up to date than the ~200-line server
 needed).
 
+### 2.104 Settings in tabs
+
+**Decision.** Settings had grown into one long page, so it is split into five tabs (Zeeshan's choice, 30 Dec 2026):
+- **Tabs:** tab order and looks, Tags, Glossary.
+- **Tasks:** Reminders, Carry over, Archiving tasks.
+- **Links:** Links (with Tidy), Link labels, Map lines.
+- **Data:** Daily backup, Excel export and import, complete backup and restore, Images folder, Recycle bin,
+  Delete everything.
+- **Connect:** Desktop access, Data sharing (the Pi and the website).
+
+Each tab scrolls on its own. Settings opens on the tab used last, which is kept in a small local preferences
+file (`settings_ui`) rather than the settings store, because it is not a setting worth backing up. Nothing else
+changed: the sections are the same composables, moved.
+
 ## 3. Walkthrough: marking a habit done from the Habits tab
 
 The user taps the **"Done today"** check button on *Read 20 pages*.

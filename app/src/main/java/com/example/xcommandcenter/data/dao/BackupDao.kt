@@ -72,7 +72,7 @@ interface BackupDao {
     suspend fun snapshot(): BackupData = BackupData(
         tasks(), habits(), habitMarks(), plans(), notes(), books(), chapters(), quotes(), links(), tags(), itemTags(), checklistItems(), noteListItems(),
         reminders(), blocks(), schedules(), people(), personProfiles(), personItems(), ideas(), linkLabels(), glossary(), ideaListItems(),
-        images(),
+        images(), itemLevels(),
     )
 
     @Insert suspend fun insertTasks(rows: List<TaskEntity>)
@@ -130,6 +130,8 @@ interface BackupDao {
     @Query("SELECT * FROM images ORDER BY ownerType, ownerId, position, id") suspend fun images(): List<ImageEntity>
     @Insert suspend fun insertImages(rows: List<ImageEntity>)
     @Query("DELETE FROM item_levels") suspend fun deleteItemLevels()
+    @Query("SELECT * FROM item_levels ORDER BY itemType, itemId") suspend fun itemLevels(): List<com.example.xcommandcenter.data.entity.ItemLevelEntity>
+    @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE) suspend fun insertItemLevels(rows: List<com.example.xcommandcenter.data.entity.ItemLevelEntity>)
 
     @Transaction
     suspend fun deleteAll() {
@@ -186,6 +188,8 @@ interface BackupDao {
     suspend fun replaceAll(data: BackupData) {
         // A workbook without an Images sheet (from before §2.100) keeps the images there are.
         val keptImages = if (data.images == null) images() else null
+        // Likewise a workbook without a Levels sheet (from before 1.19) keeps the levels chosen.
+        val keptLevels = if (data.levels == null) itemLevels() else null
         deleteAll()
         insertTasks(data.tasks)
         insertChecklistItems(data.checklistItems)
@@ -224,6 +228,17 @@ interface BackupDao {
             data.ideas.forEach { add(ItemRef(ItemType.IDEA, it.id)) }
             data.notes.forEach { add(ItemRef(ItemType.NOTE, it.id)) }
         }
+        val items = buildSet {
+            data.tasks.forEach { add(ItemRef(ItemType.TASK, it.id)) }
+            data.habits.forEach { add(ItemRef(ItemType.HABIT, it.id)) }
+            data.plans.forEach { add(ItemRef(ItemType.PLAN, it.id)) }
+            data.books.forEach { add(ItemRef(ItemType.BOOK, it.id)) }
+            data.chapters.forEach { add(ItemRef(ItemType.CHAPTER, it.id)) }
+            data.quotes.forEach { add(ItemRef(ItemType.QUOTE, it.id)) }
+            data.blocks.forEach { add(ItemRef(ItemType.BLOCK, it.id)) }
+            addAll(owners)
+        }
+        insertItemLevels((data.levels ?: keptLevels.orEmpty()).filter { ItemRef(it.itemType, it.itemId) in items })
         insertImages((data.images ?: keptImages.orEmpty()).filter { ItemRef(it.ownerType, it.ownerId) in owners }.map { if (data.images != null) it.copy(id = 0) else it })
     }
 

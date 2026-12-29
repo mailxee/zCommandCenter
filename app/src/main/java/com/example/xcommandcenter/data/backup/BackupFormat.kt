@@ -1,45 +1,47 @@
 package com.example.xcommandcenter.data.backup
 
-import com.example.xcommandcenter.domain.TabMode
-import com.example.xcommandcenter.domain.TabModes
-import com.example.xcommandcenter.data.entity.PersonProfileEntity
-import com.example.xcommandcenter.data.entity.PersonItemEntity
-import com.example.xcommandcenter.data.entity.PersonEntity
-import com.example.xcommandcenter.data.entity.IdeaEntity
-import com.example.xcommandcenter.data.entity.GlossaryEntity
-import com.example.xcommandcenter.data.entity.LinkLabelEntity
-import com.example.xcommandcenter.domain.IdeaKind
+import com.example.xcommandcenter.data.db.AppDatabase.Companion.FIRST_SCHEDULE
 import com.example.xcommandcenter.data.entity.BlockEntity
 import com.example.xcommandcenter.data.entity.BookEntity
 import com.example.xcommandcenter.data.entity.ChapterEntity
 import com.example.xcommandcenter.data.entity.ChecklistItemEntity
+import com.example.xcommandcenter.data.entity.GlossaryEntity
 import com.example.xcommandcenter.data.entity.HabitEntity
 import com.example.xcommandcenter.data.entity.HabitMarkEntity
-import com.example.xcommandcenter.data.entity.ItemTagEntity
-import com.example.xcommandcenter.data.entity.LinkEntity
-import com.example.xcommandcenter.data.entity.NoteEntity
-import com.example.xcommandcenter.data.entity.NoteListItemEntity
+import com.example.xcommandcenter.data.entity.IdeaEntity
 import com.example.xcommandcenter.data.entity.IdeaListItemEntity
 import com.example.xcommandcenter.data.entity.ImageEntity
+import com.example.xcommandcenter.data.entity.ItemLevelEntity
+import com.example.xcommandcenter.data.entity.ItemTagEntity
+import com.example.xcommandcenter.data.entity.LinkEntity
+import com.example.xcommandcenter.data.entity.LinkLabelEntity
+import com.example.xcommandcenter.data.entity.NoteEntity
+import com.example.xcommandcenter.data.entity.NoteListItemEntity
+import com.example.xcommandcenter.data.entity.PersonEntity
+import com.example.xcommandcenter.data.entity.PersonItemEntity
+import com.example.xcommandcenter.data.entity.PersonProfileEntity
 import com.example.xcommandcenter.data.entity.PlanEntity
 import com.example.xcommandcenter.data.entity.QuoteEntity
 import com.example.xcommandcenter.data.entity.ReminderEntity
 import com.example.xcommandcenter.data.entity.ScheduleEntity
 import com.example.xcommandcenter.data.entity.TagEntity
 import com.example.xcommandcenter.data.entity.TaskEntity
-import com.example.xcommandcenter.data.db.AppDatabase.Companion.FIRST_SCHEDULE
 import com.example.xcommandcenter.domain.HabitCategory
+import com.example.xcommandcenter.domain.IdeaKind
 import com.example.xcommandcenter.domain.ItemRef
 import com.example.xcommandcenter.domain.ItemStyle
 import com.example.xcommandcenter.domain.ItemStyles
 import com.example.xcommandcenter.domain.ItemType
-import com.example.xcommandcenter.domain.Priority
 import com.example.xcommandcenter.domain.PlanTree
+import com.example.xcommandcenter.domain.Priority
 import com.example.xcommandcenter.domain.Recurrence
 import com.example.xcommandcenter.domain.RecurrenceType
 import com.example.xcommandcenter.domain.StyleColor
 import com.example.xcommandcenter.domain.StyleFont
+import com.example.xcommandcenter.domain.TabMode
+import com.example.xcommandcenter.domain.TabModes
 import com.example.xcommandcenter.domain.TabOrder
+import com.example.xcommandcenter.domain.Visibility
 import com.example.xcommandcenter.domain.shortName
 import java.time.DayOfWeek
 import java.time.Instant
@@ -76,6 +78,8 @@ data class BackupData(
     val ideaListItems: List<IdeaListItemEntity> = emptyList(),
     /** Which image files go with which person, idea or note (§2.100); null when a workbook has no Images sheet, so the ones there are kept. */
     val images: List<ImageEntity>? = null,
+    /** The website levels chosen on purpose (§2.101); null when a workbook has no Levels sheet, so the ones there are kept. */
+    val levels: List<ItemLevelEntity>? = null,
 ) {
     val itemCount: Int get() = tasks.size + habits.size + plans.size + notes.size + books.size + quotes.size + blocks.size + people.size + ideas.size
 }
@@ -86,7 +90,7 @@ class ImportException(message: String) : Exception(message)
 /**
  * The workbook layout: one sheet per tab (in the user's tab order), then Checklists, Note lists, Idea lists,
  * Profiles and Person items (a person's two lists), Chapters,
- * Habit history, Links, Tags, Reminders, Settings (the tab order and each tab's item style) and
+ * Habit history, Links, Tags, Images, Levels (website levels chosen), Reminders, Settings (the tab order and each tab's item style) and
  * Schedules (the Schedule tab's schedules, which is on show, and automatic switching), so
  * that an import restores everything. Columns are found by header name, so
  * reordering columns in Excel is fine. Ids tie rows together; a blank id gets a new one.
@@ -98,6 +102,7 @@ object BackupFormat {
     const val LINKS = "Links"
     const val TAGS = "Tags"
     const val IMAGES = "Images"
+    const val LEVELS = "Levels"
     const val CHECKLISTS = "Checklists"
     const val NOTE_LISTS = "Note lists"
     const val IDEA_LISTS = "Idea lists"
@@ -316,6 +321,15 @@ object BackupFormat {
                     listOf(ref.type.singular, ref.id.toString(), title(ref), it.fileName, it.position.toString())
                 },
         )
+        // Only the levels chosen on purpose; the rest follow their default or their parent (§2.101).
+        val levels = Sheet(
+            LEVELS,
+            listOf(listOf("Type", "ID", "Title", "Level")) +
+                data.levels.orEmpty().sortedWith(compareBy({ it.itemType }, { it.itemId })).map {
+                    val ref = ItemRef(it.itemType, it.itemId)
+                    listOf(ref.type.singular, ref.id.toString(), title(ref), it.level.label)
+                },
+        )
         val reminders = Sheet(
             REMINDERS,
             listOf(listOf("Type", "ID", "Title", "Reminder")) +
@@ -346,7 +360,7 @@ object BackupFormat {
                     )
                 },
         )
-        return tabOrder.mapNotNull { tabSheets[it] } + listOf(checklists, noteLists, ideaLists, profiles, personItems, chapters, history, links, linkLabels, tags, images, reminders, settings, schedules, glossary)
+        return tabOrder.mapNotNull { tabSheets[it] } + listOf(checklists, noteLists, ideaLists, profiles, personItems, chapters, history, links, linkLabels, tags, images, levels, reminders, settings, schedules, glossary)
     }
 
     private fun titlesByRef(data: BackupData): Map<ItemRef, String> = buildMap {
@@ -607,6 +621,13 @@ object BackupFormat {
             ImageEntity(ownerType = ref.type, ownerId = ref.id, fileName = file, position = r.int("Position", 0, 0..Int.MAX_VALUE))
         }?.distinctBy { Triple(it.ownerType, it.ownerId, it.fileName) }
 
+        val levels = sheet(LEVELS, false)?.rows("Level")?.mapNotNull { r ->
+            val ref = ItemRef(r.itemType("Type"), r.long("ID") ?: r.fail("ID is required"))
+            val level = r.enum("Level", Visibility.entries) { it.label }
+            if (level == null || ref !in existing) return@mapNotNull null.also { skipped++ }
+            ItemLevelEntity(ref.type, ref.id, level)
+        }?.distinctBy { ItemRef(it.itemType, it.itemId) }
+
         val reminderSheet = sheet(REMINDERS, false)
         val reminders = if (reminderSheet != null) {
             reminderSheet.rows("Reminder").mapNotNull { r ->
@@ -670,7 +691,7 @@ object BackupFormat {
             BackupData(
                 tasks, habits, marks, plans, notes, books, chapters, quotes, links, tagIds.values.toList(), itemTags, checklistItems,
                 noteListItems, reminders, blocks, schedules, people, personProfiles, personItems, ideas, linkLabels, glossary, ideaListItems,
-                images,
+                images, levels,
             ),
             skipped,
             settings,

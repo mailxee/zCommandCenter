@@ -4,6 +4,16 @@ The design record is ARCHITECTURE.md (one section per decision, with the alterna
 This file says what changed, why, where things stand and how to build, so any Claude session
 (Claude Code, Claude desktop or Claude Duet) can take over.
 
+## 2026-12-30: Manage Everything 1.19, Settings in tabs and website levels in the workbook (ARCHITECTURE §2.104)
+
+Made in Claude Code, at Zeeshan's request ("The long settings menu needs to be split up into tabs", then "Yes, five
+tabs as suggested, and add the workbook levels").
+- Settings has five tabs: Tabs, Tasks, Links, Data and Connect. It opens on the tab used last.
+- The Excel workbook has a Levels sheet (Type, ID, Title, Level), with the website levels chosen on purpose
+  (§2.101). An older workbook without the sheet keeps the levels already on the phone, for the items it still has.
+- Test: `BackupFormatTest` covers the Levels sheet. All 382 tests pass.
+- 1.18 was confirmed on the phone: with the Nearby devices permission, the desktop page opens.
+
 ## 2026-12-30: Manage Everything 1.18, the local network permission for desktop access
 
 Tried on the phone, 1.17 started but a computer couldn't connect: ping answered, but TCP to port 8443 timed out.
@@ -107,7 +117,7 @@ State:
 Next (only on his word):
 - Try it on the phone and the site; then editing from the website (agreed approach: the phone stays
   in charge and applies a few web actions, such as a new idea or a ticked task).
-- The Excel workbook does not carry levels yet.
+- The Excel workbook does not carry levels yet. (Done in 1.19.)
 
 How to build (cloud machine, no GitHub Actions, work on `main` only, no branches):
 1. Android SDK: platform `android-37.0`, build-tools 37.0.0 (and 35), `local.properties` with

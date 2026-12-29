@@ -52,6 +52,10 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import android.content.Context
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.material3.Tab
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.runtime.getValue
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -89,6 +93,11 @@ import com.example.xcommandcenter.ui.common.SectionTitle
 import com.example.xcommandcenter.ui.common.clearListItemColors
 import com.example.xcommandcenter.ui.common.itemTextStyle
 import sh.calvin.reorderable.ReorderableColumn
+
+/** The tabs of Settings (§2.104), in order. */
+internal val SETTINGS_TABS = listOf("Tabs", "Tasks", "Links", "Data", "Connect")
+private const val SETTINGS_UI = "settings_ui"
+private const val LAST_TAB = "last_tab"
 
 @Composable
 fun SettingsScreen(
@@ -133,6 +142,10 @@ fun SettingsScreen(
             viewModel.messageShown()
         }
     }
+    // Settings opens on the tab used last (kept on this phone only).
+    val uiPrefs = remember { context.getSharedPreferences(SETTINGS_UI, Context.MODE_PRIVATE) }
+    var settingsTab by rememberSaveable { mutableIntStateOf(uiPrefs.getInt(LAST_TAB, 0).coerceIn(0, SETTINGS_TABS.lastIndex)) }
+    LaunchedEffect(settingsTab) { uiPrefs.edit().putInt(LAST_TAB, settingsTab).apply() }
     var exactAllowed by remember { mutableStateOf(true) }
     var notificationsAllowed by remember { mutableStateOf(true) }
     // Permissions can change in system settings while we are away; re-check on return.
@@ -155,222 +168,238 @@ fun SettingsScreen(
             )
         },
     ) { padding ->
+      Column(Modifier.fillMaxSize().padding(padding)) {
+        PrimaryTabRow(selectedTabIndex = settingsTab) {
+            SETTINGS_TABS.forEachIndexed { i, name ->
+                Tab(selected = settingsTab == i, onClick = { settingsTab = i }, text = { Text(name, maxLines = 1) })
+            }
+        }
+        // Each tab scrolls by itself, starting at its top.
+        key(settingsTab) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            SectionTitle("Tabs")
-            Text(
-                "Drag tabs by their handle to change their order on the main screen. Tap a tab to give its items their own look; " +
-                    "it is used wherever an item is shown, including where other tabs list it as linked. " +
-                    "Do, Both or Think chooses which side of the app shows the tab. Untick a tab to hide it: its items stay, " +
-                    "and still show where they are linked, but the tab leaves the main screen and the link picker.",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            val styles = LocalItemStyles.current
-            Card(Modifier.fillMaxWidth()) {
-                // A local copy follows the drag; it is replaced when the stored order changes.
-                var tabs by remember(order) { mutableStateOf(order) }
-                ReorderableColumn(
-                    list = tabs,
-                    onSettle = { from, to ->
-                        tabs = TabOrder.move(tabs, from, to)
-                        viewModel.move(from, to)
-                    },
-                ) { index, tab, _ ->
-                    key(tab) {
-                        ReorderableItem {
-                            ListItem(
-                                colors = clearListItemColors(),
-                                headlineContent = { Text(tab.tabLabel, style = itemTextStyle(tab, LocalTextStyle.current)) },
-                                supportingContent = {
-                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text(styles[tab].summary)
-                                        val current = tabModes.of(tab)
-                                        SingleChoiceSegmentedButtonRow(Modifier.width(186.dp).height(32.dp)) {
-                                            TabMode.entries.forEachIndexed { i, option ->
-                                                SegmentedButton(
-                                                    selected = current == option,
-                                                    onClick = { viewModel.setTabMode(tab, option) },
-                                                    shape = SegmentedButtonDefaults.itemShape(i, TabMode.entries.size),
-                                                    icon = {},
-                                                    modifier = Modifier.semantics { contentDescription = "${tab.tabLabel}: ${option.label}" },
-                                                ) { Text(option.label, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
-                                            }
-                                        }
-                                    }
-                                },
-                                leadingContent = {
-                                    val shown = tab !in hiddenTabs
-                                    Checkbox(
-                                        checked = shown,
-                                        onCheckedChange = { checked -> viewModel.setTabHidden(tab, !checked) },
-                                        // The last tab shown stays: the main screen needs one.
-                                        enabled = !shown || ItemType.tabs.any { it != tab && it !in hiddenTabs },
-                                        modifier = Modifier.semantics { contentDescription = if (shown) "Hide ${tab.tabLabel}" else "Show ${tab.tabLabel}" },
-                                    )
-                                },
-                                trailingContent = {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        TextButton(onClick = { editingStyle = tab.name }) { Text("Style") }
-                                        DragHandle(
-                                            Modifier.draggableHandle(),
-                                            onMoveUp = if (index > 0) ({ viewModel.move(index, index - 1) }) else null,
-                                            onMoveDown = if (index < tabs.lastIndex) ({ viewModel.move(index, index + 1) }) else null,
-                                        )
-                                    }
-                                },
-                                modifier = Modifier.clickable { editingStyle = tab.name },
-                            )
-                        }
-                    }
-                }
-            }
-            TextButton(onClick = viewModel::reset) { Text("Reset to default order") }
-
-            SectionTitle("Tags")
-            if (tagUsage.isEmpty()) {
-                Text("No tags yet. Add them on an item's page.", style = MaterialTheme.typography.bodyMedium)
-            } else {
+            when (settingsTab) {
+            0 -> {
+                SectionTitle("Tabs")
                 Text(
-                    "Deleting a tag takes it off every item that has it. The items themselves are kept.",
+                    "Drag tabs by their handle to change their order on the main screen. Tap a tab to give its items their own look; " +
+                        "it is used wherever an item is shown, including where other tabs list it as linked. " +
+                        "Do, Both or Think chooses which side of the app shows the tab. Untick a tab to hide it: its items stay, " +
+                        "and still show where they are linked, but the tab leaves the main screen and the link picker.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                val styles = LocalItemStyles.current
                 Card(Modifier.fillMaxWidth()) {
-                    tagUsage.forEach { tag ->
-                        key(tag.id) {
-                            ListItem(
-                                colors = clearListItemColors(),
-                                headlineContent = { Text("#${tag.name}") },
-                                supportingContent = { Text(itemCount(tag.uses)) },
-                                trailingContent = {
-                                    IconButton(onClick = { deletingTag = tag }) {
-                                        Icon(painterResource(R.drawable.ic_delete), contentDescription = "Delete tag ${tag.name}")
-                                    }
-                                },
-                            )
+                    // A local copy follows the drag; it is replaced when the stored order changes.
+                    var tabs by remember(order) { mutableStateOf(order) }
+                    ReorderableColumn(
+                        list = tabs,
+                        onSettle = { from, to ->
+                            tabs = TabOrder.move(tabs, from, to)
+                            viewModel.move(from, to)
+                        },
+                    ) { index, tab, _ ->
+                        key(tab) {
+                            ReorderableItem {
+                                ListItem(
+                                    colors = clearListItemColors(),
+                                    headlineContent = { Text(tab.tabLabel, style = itemTextStyle(tab, LocalTextStyle.current)) },
+                                    supportingContent = {
+                                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Text(styles[tab].summary)
+                                            val current = tabModes.of(tab)
+                                            SingleChoiceSegmentedButtonRow(Modifier.width(186.dp).height(32.dp)) {
+                                                TabMode.entries.forEachIndexed { i, option ->
+                                                    SegmentedButton(
+                                                        selected = current == option,
+                                                        onClick = { viewModel.setTabMode(tab, option) },
+                                                        shape = SegmentedButtonDefaults.itemShape(i, TabMode.entries.size),
+                                                        icon = {},
+                                                        modifier = Modifier.semantics { contentDescription = "${tab.tabLabel}: ${option.label}" },
+                                                    ) { Text(option.label, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
+                                                }
+                                            }
+                                        }
+                                    },
+                                    leadingContent = {
+                                        val shown = tab !in hiddenTabs
+                                        Checkbox(
+                                            checked = shown,
+                                            onCheckedChange = { checked -> viewModel.setTabHidden(tab, !checked) },
+                                            // The last tab shown stays: the main screen needs one.
+                                            enabled = !shown || ItemType.tabs.any { it != tab && it !in hiddenTabs },
+                                            modifier = Modifier.semantics { contentDescription = if (shown) "Hide ${tab.tabLabel}" else "Show ${tab.tabLabel}" },
+                                        )
+                                    },
+                                    trailingContent = {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            TextButton(onClick = { editingStyle = tab.name }) { Text("Style") }
+                                            DragHandle(
+                                                Modifier.draggableHandle(),
+                                                onMoveUp = if (index > 0) ({ viewModel.move(index, index - 1) }) else null,
+                                                onMoveDown = if (index < tabs.lastIndex) ({ viewModel.move(index, index + 1) }) else null,
+                                            )
+                                        }
+                                    },
+                                    modifier = Modifier.clickable { editingStyle = tab.name },
+                                )
+                            }
                         }
                     }
                 }
-            }
+                TextButton(onClick = viewModel::reset) { Text("Reset to default order") }
 
-            SectionTitle("Reminders")
-            Text(
-                if (notificationsAllowed) "Notifications are allowed."
-                else "Notifications are off, so reminders cannot be shown.",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            if (!notificationsAllowed) {
-                OutlinedButton(onClick = {
-                    context.startActivity(
-                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+                SectionTitle("Tags")
+                if (tagUsage.isEmpty()) {
+                    Text("No tags yet. Add them on an item's page.", style = MaterialTheme.typography.bodyMedium)
+                } else {
+                    Text(
+                        "Deleting a tag takes it off every item that has it. The items themselves are kept.",
+                        style = MaterialTheme.typography.bodyMedium,
                     )
-                }) { Text("Open notification settings") }
-            }
-            Text(
-                if (exactAllowed) "Reminders fire at the exact time you set."
-                else "Exact alarms are not allowed, so reminders may arrive a few minutes late.",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            if (!exactAllowed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                OutlinedButton(onClick = {
-                    context.startActivity(
-                        Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")),
-                    )
-                }) { Text("Allow exact reminders") }
-            }
-            CarryOverSetting(viewModel)
-
-            LinksSettings(viewModel, onTidy)
-            LinkLabelsSettings(viewModel)
-            MapLinesSettings(viewModel)
-            SectionTitle("Glossary")
-            Card(Modifier.fillMaxWidth().clickable(onClick = onGlossary)) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(12.dp)) {
-                    Icon(painterResource(R.drawable.ic_glossary), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Glossary", style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            "What visions, beliefs, labels and the rest mean to you",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    Card(Modifier.fillMaxWidth()) {
+                        tagUsage.forEach { tag ->
+                            key(tag.id) {
+                                ListItem(
+                                    colors = clearListItemColors(),
+                                    headlineContent = { Text("#${tag.name}") },
+                                    supportingContent = { Text(itemCount(tag.uses)) },
+                                    trailingContent = {
+                                        IconButton(onClick = { deletingTag = tag }) {
+                                            Icon(painterResource(R.drawable.ic_delete), contentDescription = "Delete tag ${tag.name}")
+                                        }
+                                    },
+                                )
+                            }
+                        }
                     }
-                    Text("Open", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 }
-            }
 
-            TaskArchiveSettings(viewModel)
-
-            SectionTitle("Recycle bin")
-            val binDays by binViewModel.days.collectAsStateWithLifecycle()
-            val binEntries by binViewModel.entries.collectAsStateWithLifecycle()
-            Card(Modifier.fillMaxWidth().clickable(onClick = onBin)) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(12.dp)) {
-                    Icon(painterResource(R.drawable.ic_delete), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Recycle bin", style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            binEntries?.size?.let { if (it == 0) "Empty" else if (it == 1) "1 deleted item" else "$it deleted items" } ?: "",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                SectionTitle("Glossary")
+                Card(Modifier.fillMaxWidth().clickable(onClick = onGlossary)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(12.dp)) {
+                        Icon(painterResource(R.drawable.ic_glossary), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Glossary", style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                "What visions, beliefs, labels and the rest mean to you",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Text("Open", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     }
-                    Text("Open", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 }
             }
-            BinDaysPicker(binDays, binViewModel::setDays)
-
-            DataSharingSettings(viewModel)
-
-            SectionTitle("Data")
-            Text(
-                "Export saves your items to an Excel workbook you can read and edit: one sheet per tab, plus chapters, habit history, links, tags, reminders " +
-                    "and these settings (tab order and item styles). " +
-                    "Importing a workbook replaces all current data.",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            if (viewModel.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { exportLauncher.launch(viewModel.exportFileName()) }, enabled = !viewModel.busy) {
-                    Text("Export to Excel")
+            1 -> {
+                SectionTitle("Reminders")
+                Text(
+                    if (notificationsAllowed) "Notifications are allowed."
+                    else "Notifications are off, so reminders cannot be shown.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                if (!notificationsAllowed) {
+                    OutlinedButton(onClick = {
+                        context.startActivity(
+                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+                        )
+                    }) { Text("Open notification settings") }
                 }
-                OutlinedButton(onClick = { importLauncher.launch(arrayOf(XLSX_MIME, "application/octet-stream")) }, enabled = !viewModel.busy) {
-                    Text("Import from Excel")
+                Text(
+                    if (exactAllowed) "Reminders fire at the exact time you set."
+                    else "Exact alarms are not allowed, so reminders may arrive a few minutes late.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                if (!exactAllowed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    OutlinedButton(onClick = {
+                        context.startActivity(
+                            Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")),
+                        )
+                    }) { Text("Allow exact reminders") }
                 }
+                CarryOverSetting(viewModel)
+                TaskArchiveSettings(viewModel)
             }
-            Text(
-                "A complete backup also keeps what the workbook doesn't: revision progress, the recycle bin, how each map is arranged, " +
-                    "and every setting. It is one .zip file, for restoring this app, not for reading.",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { saveCompleteLauncher.launch(viewModel.completeFileName()) }, enabled = !viewModel.busy) {
-                    Text("Save complete backup")
-                }
-                OutlinedButton(onClick = { restoreLauncher.launch(arrayOf(CompleteBackup.MIME, "application/x-zip-compressed", "application/octet-stream")) }, enabled = !viewModel.busy) {
-                    Text("Restore")
-                }
+            2 -> {
+                LinksSettings(viewModel, onTidy)
+                LinkLabelsSettings(viewModel)
+                MapLinesSettings(viewModel)
             }
-            Button(
-                onClick = { confirmDelete = true },
-                enabled = !viewModel.busy,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.error,
-                    contentColor = MaterialTheme.colorScheme.onError,
-                ),
-            ) { Text("Delete everything") }
-            DailyBackupSettings(viewModel)
-            ImagesFolderSettings(viewModel)
-            DesktopSettings(viewModel)
+            3 -> {
+                DailyBackupSettings(viewModel)
+                SectionTitle("Data")
+                Text(
+                    "Export saves your items to an Excel workbook you can read and edit: one sheet per tab, plus chapters, habit history, links, tags, website levels, reminders " +
+                        "and these settings (tab order and item styles). " +
+                        "Importing a workbook replaces all current data.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                if (viewModel.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { exportLauncher.launch(viewModel.exportFileName()) }, enabled = !viewModel.busy) {
+                        Text("Export to Excel")
+                    }
+                    OutlinedButton(onClick = { importLauncher.launch(arrayOf(XLSX_MIME, "application/octet-stream")) }, enabled = !viewModel.busy) {
+                        Text("Import from Excel")
+                    }
+                }
+                Text(
+                    "A complete backup also keeps what the workbook doesn't: revision progress, the recycle bin, how each map is arranged, " +
+                        "and every setting. It is one .zip file, for restoring this app, not for reading.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { saveCompleteLauncher.launch(viewModel.completeFileName()) }, enabled = !viewModel.busy) {
+                        Text("Save complete backup")
+                    }
+                    OutlinedButton(onClick = { restoreLauncher.launch(arrayOf(CompleteBackup.MIME, "application/x-zip-compressed", "application/octet-stream")) }, enabled = !viewModel.busy) {
+                        Text("Restore")
+                    }
+                }
+                ImagesFolderSettings(viewModel)
+                SectionTitle("Recycle bin")
+                val binDays by binViewModel.days.collectAsStateWithLifecycle()
+                val binEntries by binViewModel.entries.collectAsStateWithLifecycle()
+                Card(Modifier.fillMaxWidth().clickable(onClick = onBin)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(12.dp)) {
+                        Icon(painterResource(R.drawable.ic_delete), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Recycle bin", style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                binEntries?.size?.let { if (it == 0) "Empty" else if (it == 1) "1 deleted item" else "$it deleted items" } ?: "",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Text("Open", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+                BinDaysPicker(binDays, binViewModel::setDays)
+                Button(
+                    onClick = { confirmDelete = true },
+                    enabled = !viewModel.busy,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
+                ) { Text("Delete everything") }
+            }
+            else -> {
+                DesktopSettings(viewModel)
+                DataSharingSettings(viewModel)
+            }
+            }
         }
+        }
+      }
     }
 
     pendingRestore?.let { uri ->
