@@ -107,6 +107,10 @@ class AppContainer(context: Context) {
     val webCopy = com.example.xcommandcenter.data.web.WebCopy(context, database.linkDao(), linkRepository, completeBackup, levelRepository, imageRepository)
     val autoBackupRepository = AutoBackupRepository(context, backupRepository, completeBackup)
     val shareAccessRepository = ShareAccessRepository(context)
+    /** Desktop access (§2.103): who is paired, and the server. */
+    val desktopAccess by lazy { com.example.xcommandcenter.desktop.DesktopAccess(context) }
+    val desktopServer by lazy { com.example.xcommandcenter.desktop.DesktopServer(context, this, database, applicationScope) }
+
     val changeNotice = com.example.xcommandcenter.share.ChangeNotice(context, database, shareAccessRepository, applicationScope)
     val handoffGate = HandoffGate(context.packageManager, context.packageName, shareAccessRepository)
     /** Read by `ShareProvider` for apps the user allowed. */

@@ -57,7 +57,24 @@ class SettingsViewModel(
     private val complete: com.example.xcommandcenter.data.backup.CompleteBackup,
     private val archivePrefs: com.example.xcommandcenter.data.prefs.ArchivePrefsRepository,
     private val images: com.example.xcommandcenter.data.repository.ImageRepository,
+    private val desktop: com.example.xcommandcenter.desktop.DesktopAccess,
+    desktopServer: com.example.xcommandcenter.desktop.DesktopServer,
 ) : ViewModel() {
+
+    /** Desktop access (§2.103): whether it is on, where to open it, the pairing code and the paired browsers. */
+    val desktopOn: StateFlow<Boolean> = desktop.enabled.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+    val desktopStatus = desktopServer.status
+    val desktopCode = desktop.code
+    val desktopBrowsers: StateFlow<List<com.example.xcommandcenter.desktop.PairedBrowser>> =
+        desktop.browsers.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun setDesktopOn(on: Boolean) {
+        viewModelScope.launch { desktop.setEnabled(on) }
+    }
+
+    fun forgetBrowser(id: String) {
+        viewModelScope.launch { desktop.forget(id) }
+    }
 
     /** Where images are saved (§2.100): its full place, "" when it can't be reached, null when none is chosen. */
     val imagesFolderName: StateFlow<String?> = images.folder

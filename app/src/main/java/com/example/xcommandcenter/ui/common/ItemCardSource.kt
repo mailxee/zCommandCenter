@@ -107,6 +107,9 @@ class ItemCardSource(
         }
     }
 
+    /** Every item's card text and control, for desktop access's lists (§2.103). */
+    val allTexts: Flow<Map<ItemRef, Pair<CardText, CardControl?>>> get() = texts
+
     private val texts: Flow<Map<ItemRef, Pair<CardText, CardControl?>>> =
         combine(baseTexts, ideas.observeAll(), ideas.observeListCounts(), imageCounts) { base, ideaList, ideaLists, images ->
             val byId = ideaList.associateBy { it.id }

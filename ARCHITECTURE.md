@@ -2063,6 +2063,45 @@ to the website by default and to the Pi only if "Also send to the Pi" is on.
 
 ---
 
+### 2.103 Desktop access: editing from a computer on the home Wi-Fi
+
+**Decision.** Settings › Desktop access turns on a small HTTPS server inside the app (`desktop/`), on port 8443.
+A browser on the same Wi-Fi opens `https://<phone address>:8443` and edits the phone's data directly. There is
+no copy, no web app and no account. The pages are plain HTML, CSS and JavaScript bundled in `assets/desktop/`:
+tabs on the left, the tab's list in the middle and the editor on the right. The JSON API (`DesktopApi`) goes
+through the same repositories as the phone's screens. So deleting still uses the recycle bin, ticking a
+repeating task still makes the next occurrence, a plan with open subplans asks first, and the phone's screens
+update at once. The browser asks `/api/version` every 3 seconds. The number changes with every write to the
+database (Room's invalidation tracker over every table) or to the settings, and the browser then reloads its
+list. When the item being edited changes on the phone, the browser says so rather than overwriting the edit.
+
+- **Staying on.** A foreground service of type `connectedDevice` (`DesktopService`) shows a notification with the
+  address and a Turn off action. It holds a Wi-Fi lock and keeps going until it is turned off. It is started
+  again after a reboot or an app update if it was on. It is not `dataSync`, which Android 15 limits to 6 hours a
+  day and won't start at boot.
+- **HTTPS.** The phone makes its own certificate on first use (`SelfSignedCert`: RSA 2048, valid for 10 years,
+  named for localhost and the phone's addresses), kept in `filesDir/desktop/certificate.p12`. The browser warns
+  once per browser, and the user clicks past the warning (option B). Option A, trusting a phone-made authority on
+  the computer so that there is no warning, can come later.
+- **Pairing.** Settings shows a 6-digit code. Typing it in the browser gives that browser a random token in a
+  cookie (Secure, HttpOnly, SameSite=Strict, 400 days). The phone keeps only the token's SHA-256
+  (`desktop_browsers`). The code changes after each pairing and after 5 wrong tries. Settings lists the paired
+  browsers with when each was last used, and Remove. Every change also needs an `X-ME: 1` header, which a page
+  from another site can't send. Only addresses on the local network are answered (`HttpServer.isLocal`). The
+  pages carry a strict Content-Security-Policy, and item text is only ever put in the page as text.
+- **Not in backups.** The `desktop_` settings are local to the phone (`CompleteBackup.isLocal`).
+- **No added libraries.** The server is a minimal HTTP/1.1 over `SSLServerSocket` (`HttpServer`: keep-alive,
+  Content-Length bodies up to 16 MB, 8 threads). The certificate is written in DER by hand.
+- **Step (a), 1.17:** every tab can be viewed, searched (the tab, and every tab for links) and edited: add, edit,
+  delete, tick, tags, links, checklists and lists, and a book's chapters. Plans and ideas show as trees with
+  folding, and a plan's linked tasks and habits show under it. The schedule is grouped by schedule. A task can be
+  added under a plan. Next: (b) moving ideas in the outline by dragging, and the plan tree and schedule views;
+  (c) images, maps and revising.
+
+Rejected: a web app or a copy on a server (the user wants the phone's own data, at home); plain HTTP (the
+user asked for HTTPS); a library server such as Ktor or NanoHTTPD (more to keep up to date than the ~200-line server
+needed).
+
 ## 3. Walkthrough: marking a habit done from the Habits tab
 
 The user taps the **"Done today"** check button on *Read 20 pages*.

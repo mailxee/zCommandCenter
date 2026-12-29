@@ -369,6 +369,7 @@ fun SettingsScreen(
             ) { Text("Delete everything") }
             DailyBackupSettings(viewModel)
             ImagesFolderSettings(viewModel)
+            DesktopSettings(viewModel)
         }
     }
 
@@ -724,6 +725,69 @@ private fun KeepChoices(label: String, keep: Int, set: (Int) -> Unit) {
                 shape = SegmentedButtonDefaults.itemShape(i, choices.size),
                 icon = {},
             ) { Text("$n") }
+        }
+    }
+}
+
+/** Desktop access (§2.103): on or off, the address to open on the computer, the pairing code and the paired browsers. */
+@Composable
+private fun DesktopSettings(viewModel: SettingsViewModel) {
+    val context = LocalContext.current
+    val on by viewModel.desktopOn.collectAsStateWithLifecycle()
+    val status by viewModel.desktopStatus.collectAsStateWithLifecycle()
+    val code by viewModel.desktopCode.collectAsStateWithLifecycle()
+    val browsers by viewModel.desktopBrowsers.collectAsStateWithLifecycle()
+    // The service follows the switch, also after the app was closed and reopened.
+    LaunchedEffect(on) {
+        if (on) com.example.xcommandcenter.desktop.DesktopService.start(context) else com.example.xcommandcenter.desktop.DesktopService.stop(context)
+    }
+    SectionTitle("Desktop access")
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Use from a computer", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "Open the app in a browser on a computer on the same Wi-Fi, and edit there. It stays on until you turn it off.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = on, onCheckedChange = viewModel::setDesktopOn)
+            }
+            if (on) {
+                val s = status
+                when {
+                    s.error != null -> Text(s.error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                    s.address == null -> Text(if (s.running) "Connect the phone to Wi-Fi to see the address." else "Starting…", style = MaterialTheme.typography.bodyMedium)
+                    else -> {
+                        Text("On the computer, open", style = MaterialTheme.typography.bodyMedium)
+                        androidx.compose.foundation.text.selection.SelectionContainer {
+                            Text(s.address, style = MaterialTheme.typography.titleMedium)
+                        }
+                        Text("Pairing code: ${code.take(3)} ${code.drop(3)}", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "The browser first warns that the connection isn't private, because the phone made its own certificate. " +
+                                "Choose Advanced, then Proceed (or Continue). Then type the pairing code; each browser needs it once.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+            if (browsers.isNotEmpty()) {
+                Text("Paired browsers", style = MaterialTheme.typography.bodyMedium)
+                val format = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+                browsers.forEach { b ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(b.name, style = MaterialTheme.typography.bodyMedium)
+                            Text("Last used ${format.format(java.util.Date(b.seenAt))}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        TextButton(onClick = { viewModel.forgetBrowser(b.id) }) { Text("Remove") }
+                    }
+                }
+            }
         }
     }
 }

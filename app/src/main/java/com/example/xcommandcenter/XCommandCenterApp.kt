@@ -2,6 +2,7 @@ package com.example.xcommandcenter
 
 import android.app.Application
 import com.example.xcommandcenter.reminder.Notifications
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class XCommandCenterApp : Application() {
@@ -21,5 +22,10 @@ class XCommandCenterApp : Application() {
         container.applicationScope.launch { container.recycleBin.purge() }
         // Tells an allowed Manage Everything Pi app when the data changes (§2.94).
         container.changeNotice.start()
+        // Desktop access stays on until turned off (§2.103): started again if Android stopped it. Android
+        // refuses this while the app is in the background, so it may wait for the next reboot or Settings.
+        container.applicationScope.launch {
+            if (container.desktopAccess.enabled.first()) runCatching { com.example.xcommandcenter.desktop.DesktopService.start(this@XCommandCenterApp) }
+        }
     }
 }

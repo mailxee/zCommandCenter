@@ -37,7 +37,7 @@ object AppViewModelProvider {
         initializer { with(container()) { RevisionViewModel(createSavedStateHandle(), revisionRepository, linkRepository, itemCardSource, ideaRepository) } }
         initializer { with(container()) { RevisionToggleViewModel(revisionRepository) } }
         initializer { with(container()) { com.example.xcommandcenter.ui.common.ImagesViewModel(imageRepository, recycleBin) } }
-        initializer { with(container()) { SettingsViewModel(tabOrderRepository, itemStyleRepository, reminderScheduler, backupRepository, tagRepository, reminderPrefsRepository, routePrefsRepository, linkRepository, modeRepository, autoBackupRepository, shareAccessRepository, mapPrefsRepository, completeBackup, archivePrefsRepository, imageRepository) } }
+        initializer { with(container()) { SettingsViewModel(tabOrderRepository, itemStyleRepository, reminderScheduler, backupRepository, tagRepository, reminderPrefsRepository, routePrefsRepository, linkRepository, modeRepository, autoBackupRepository, shareAccessRepository, mapPrefsRepository, completeBackup, archivePrefsRepository, imageRepository, desktopAccess, desktopServer) } }
         initializer { with(container()) { MapViewModel(createSavedStateHandle(), linkRepository, mapPrefsRepository) } }
         initializer { with(container()) { TidyViewModel(createSavedStateHandle(), linkRepository) } }
         initializer { with(container()) { TaskDetailViewModel(createSavedStateHandle(), taskRepository, linkRepository, tagRepository, itemCardSource, reminderRepository) } }

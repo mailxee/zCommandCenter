@@ -96,6 +96,9 @@ class LinkRepository(
 
     fun observeLinked(ref: ItemRef): Flow<List<ItemIndexEntry>> = dao.observeLinked(ref.type, ref.id)
 
+    /** Every item, as the index of titles has it (desktop access's search, §2.103). */
+    fun observeIndex(): Flow<List<ItemIndexEntry>> = dao.observeIndex()
+
     /**
      * For every item that has links, the items it is linked to, as cards list them: a linked
      * chapter is shown as its book, and a book also lists what its chapters are linked to. Each

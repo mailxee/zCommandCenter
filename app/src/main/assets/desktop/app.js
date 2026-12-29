@@ -1,0 +1,590 @@
+// Manage Everything, desktop access (ARCHITECTURE §2.103). Served by the phone; every change goes
+// straight to the phone's database through /api. Text from items is only ever set as text, never
+// as HTML.
+"use strict";
+
+const S = {
+  state: null,          // /api/state: tabs, schema
+  tab: null,            // the tab shown
+  list: null,           // /api/list of the tab
+  lists: {},            // the last list of each tab, by type
+  query: "",
+  sel: null,            // { type, id } of the item in the editor
+  item: null,           // /api/item of it
+  form: null,           // the editor's fields as edited
+  clean: null,          // JSON of the fields as loaded
+  linkTo: null,         // "PLAN:12" for a new task added from a plan
+  version: null,
+  stale: false,         // the item changed on the phone while it was being edited
+  online: true,
+  showDone: load("showDone", true),
+  folded: new Set(load("folded", [])),
+};
+
+function load(key, fallback) {
+  try { const v = localStorage.getItem("me." + key); return v == null ? fallback : JSON.parse(v); } catch (e) { return fallback; }
+}
+function keep(key, value) {
+  try { localStorage.setItem("me." + key, JSON.stringify(value)); } catch (e) { /* private window */ }
+}
+
+// DOM.
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "value") el.value = v;
+    else if (k === "checked") el.checked = !!v;
+    else if (k === "indent") el.style.paddingLeft = v + "px"; // not a style attribute, which the page's policy refuses
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) {
+    if (kid == null || kid === false) continue;
+    el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  }
+  return el;
+}
+const $ = (sel) => document.querySelector(sel);
+
+function toast(text) {
+  const t = h("div", { class: "toast" }, text);
+  document.body.append(t);
+  setTimeout(() => t.remove(), 3500);
+}
+
+// The phone.
+class NeedsPairing extends Error {}
+
+async function api(method, path, body) {
+  let res;
+  try {
+    res = await fetch("/api/" + path, {
+      method,
+      credentials: "same-origin",
+      headers: Object.assign({ "X-ME": "1" }, body !== undefined ? { "Content-Type": "application/json" } : {}),
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch (e) {
+    setOnline(false);
+    throw new Error("The phone can't be reached. Is desktop access on, and the phone on this Wi-Fi?");
+  }
+  setOnline(true);
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && data.error === "pair") throw new NeedsPairing();
+  if (!res.ok) throw new Error(data.error || ("The phone answered " + res.status));
+  return data;
+}
+
+function setOnline(on) {
+  if (S.online === on) return;
+  S.online = on;
+  const s = $(".top .status");
+  if (s) { s.textContent = on ? "Connected to the phone" : "Can't reach the phone"; s.classList.toggle("off", !on); }
+}
+
+// Starting.
+async function start() {
+  try {
+    S.state = await api("GET", "state");
+  } catch (e) {
+    if (e instanceof NeedsPairing) return showPairing();
+    $("#app").replaceChildren(h("p", { class: "loading error" }, e.message));
+    setTimeout(start, 4000);
+    return;
+  }
+  S.version = S.state.version;
+  const tabs = S.state.tabs.map((t) => t.type);
+  S.tab = tabs.includes(load("tab", null)) ? load("tab", null) : tabs[0];
+  layout();
+  await openTab(S.tab);
+  setInterval(poll, 3000);
+}
+
+function showPairing() {
+  const input = h("input", { type: "text", inputmode: "numeric", maxlength: "7", placeholder: "123 456", autocomplete: "off" });
+  const err = h("p", { class: "error" });
+  const go = async (ev) => {
+    ev.preventDefault();
+    err.textContent = "";
+    try {
+      await api("POST", "pair", { code: input.value.replace(/\s/g, "") });
+      start();
+    } catch (e) {
+      err.textContent = e.message;
+    }
+  };
+  $("#app").replaceChildren(
+    h("form", { class: "pair", onsubmit: go },
+      h("h1", {}, "Pair this browser"),
+      h("p", {}, "On the phone, open Settings › Desktop access and type the pairing code shown there. This browser is remembered afterwards."),
+      input, err,
+      h("button", { class: "primary", type: "submit" }, "Pair")));
+  input.focus();
+}
+
+function layout() {
+  const search = h("input", {
+    type: "search", placeholder: "Search this tab  ( / )", value: S.query,
+    oninput: (e) => { S.query = e.target.value; renderList(); },
+  });
+  $("#app").replaceChildren(
+    h("div", { class: "shell" },
+      h("header", { class: "top" },
+        h("div", { class: "brand" }, "Manage Everything"),
+        search,
+        h("div", { class: "status" }, "Connected to the phone")),
+      h("nav", {}, S.state.tabs.map((t) => h("button", { "data-tab": t.type, onclick: () => openTab(t.type) }, t.label))),
+      h("section", { class: "list" }),
+      h("section", { class: "editor" }, h("p", { class: "empty" }, "Choose an item, or add one."))));
+  document.addEventListener("keydown", (e) => {
+    const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "");
+    if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); if (S.form) save(); }
+    else if (!typing && e.key === "/") { e.preventDefault(); search.focus(); }
+    else if (!typing && e.key === "n") { e.preventDefault(); openItem(S.tab, 0); }
+    else if (e.key === "Escape" && document.activeElement === search) { search.value = ""; S.query = ""; renderList(); }
+  });
+  window.addEventListener("beforeunload", (e) => { if (dirty()) { e.preventDefault(); e.returnValue = ""; } });
+}
+
+async function openTab(type) {
+  if (!confirmLeave()) return;
+  S.tab = type;
+  keep("tab", type);
+  document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("on", b.dataset.tab === type));
+  await reloadList();
+}
+
+async function reloadList() {
+  try {
+    S.list = await api("GET", "list/" + S.tab);
+    S.lists[S.tab] = S.list;
+  } catch (e) {
+    if (e instanceof NeedsPairing) return showPairing();
+    toast(e.message);
+    return;
+  }
+  renderList();
+}
+
+async function poll() {
+  if (document.hidden) return;
+  let v;
+  try { v = (await api("GET", "version")).version; } catch (e) { if (e instanceof NeedsPairing) showPairing(); return; }
+  if (v === S.version) return;
+  S.version = v;
+  await reloadList();
+  if (S.sel && S.sel.id !== 0) {
+    if (dirty()) { S.stale = true; renderEditor(); }
+    else await openItem(S.sel.type, S.sel.id, true);
+  }
+}
+
+// Lists.
+const tabOf = (type) => S.state.tabs.find((t) => t.type === type) || { label: type, singular: type };
+
+function matches(item) {
+  if (!S.query) return true;
+  const words = S.query.toLowerCase().split(/\s+/).filter(Boolean);
+  const text = [item.title, ...(item.lines || []), ...(item.meta || []), ...(item.tags || []).map((t) => "#" + t)].join(" ").toLowerCase();
+  return words.every((w) => text.includes(w));
+}
+
+function byOrder(a, b) { return (a.order - b.order) || (b.created - a.created); }
+
+function renderList() {
+  const box = $(".list");
+  if (!box || !S.list) return;
+  const t = tabOf(S.tab);
+  const done = ["TASK", "PLAN"].includes(S.tab);
+  const bar = h("div", { class: "bar" },
+    h("h2", {}, t.label),
+    done && h("label", {}, h("input", { type: "checkbox", checked: S.showDone, onchange: (e) => { S.showDone = e.target.checked; keep("showDone", S.showDone); renderList(); } }), "Completed"),
+    h("button", { class: "primary", onclick: () => openItem(S.tab, 0) }, "+ New"));
+  const rows = h("div", { class: "rows" });
+  const items = S.list.items.filter((i) => S.showDone || !done || !i.completed);
+  if (S.tab === "PLAN" || S.tab === "IDEA") tree(rows, items);
+  else if (S.tab === "BLOCK") schedule(rows, items);
+  else {
+    let shown = items.filter(matches).sort(byOrder);
+    if (S.tab === "TASK") shown = shown.sort((a, b) => (a.completed - b.completed) || byOrder(a, b));
+    shown.forEach((i) => rows.append(row(S.tab, i, 0)));
+  }
+  if (!rows.children.length) rows.append(h("p", { class: "empty" }, S.query ? "Nothing matches." : "Nothing here yet."));
+  box.replaceChildren(bar, rows);
+}
+
+function row(type, item, depth, opts = {}) {
+  const sel = S.sel && S.sel.type === type && S.sel.id === item.id;
+  const check = item.check;
+  const lines = (item.lines || []).filter(Boolean);
+  return h("div", {
+    class: ["row", sel && "sel", (item.done || item.completed) && "done", item.priority && "prio-" + item.priority, opts.child && "child"].filter(Boolean).join(" "),
+    indent: depth ? 8 + depth * 18 : null,
+    onclick: () => openItem(type, item.id),
+  },
+  opts.fold || (S.tab === "PLAN" || S.tab === "IDEA" ? h("span", { class: "fold" }) : null),
+  check && h("input", {
+    type: "checkbox", checked: check.checked, title: check.negative ? "Missed today" : "Done",
+    onclick: (e) => e.stopPropagation(),
+    onchange: (e) => tick(type, item.id, e.target.checked),
+  }),
+  h("div", { class: "body" },
+    h("div", { class: "title" }, item.title || "Untitled"),
+    lines.length > 0 && h("div", { class: "sub" }, lines[0]),
+    (item.meta || []).length > 0 && h("div", { class: "meta" }, item.meta.join(" · ")),
+    (item.tags || []).length > 0 && h("div", {}, item.tags.map((t) => h("span", { class: "tag" }, "#" + t)))));
+}
+
+function tree(rows, items) {
+  const byParent = new Map();
+  const ids = new Set(items.map((i) => i.id));
+  for (const i of items) {
+    const p = i.parentId && ids.has(i.parentId) ? i.parentId : 0;
+    if (!byParent.has(p)) byParent.set(p, []);
+    byParent.get(p).push(i);
+  }
+  byParent.forEach((list) => list.sort(byOrder));
+  // While searching: the matches and what is above them.
+  let keepIds = null;
+  if (S.query) {
+    keepIds = new Set();
+    const byId = new Map(items.map((i) => [i.id, i]));
+    for (const i of items) {
+      const linked = S.tab === "PLAN" ? [...(i.tasks || []).map((id) => S.list.tasks[id]), ...(i.habits || []).map((id) => S.list.habits[id])] : [];
+      if (matches(i) || linked.some((x) => x && matches(x))) {
+        for (let n = i; n; n = n.parentId ? byId.get(n.parentId) : null) keepIds.add(n.id);
+      }
+    }
+  }
+  const walk = (parent, depth) => {
+    for (const i of byParent.get(parent) || []) {
+      if (keepIds && !keepIds.has(i.id)) continue;
+      const key = S.tab + ":" + i.id;
+      const tasks = S.tab === "PLAN" ? (i.tasks || []).map((id) => S.list.tasks[id]).filter((t) => t && (S.showDone || !t.completed)) : [];
+      const habits = S.tab === "PLAN" ? (i.habits || []).map((id) => S.list.habits[id]).filter(Boolean) : [];
+      const hasKids = (byParent.get(i.id) || []).length + tasks.length + habits.length > 0;
+      const folded = !S.query && S.folded.has(key);
+      const fold = h("button", {
+        class: "fold", title: folded ? "Expand" : "Collapse",
+        onclick: (e) => { e.stopPropagation(); folded ? S.folded.delete(key) : S.folded.add(key); keep("folded", [...S.folded]); renderList(); },
+      }, hasKids ? (folded ? "▸" : "▾") : "");
+      rows.append(row(S.tab, i, depth, { fold }));
+      if (folded) continue;
+      for (const t of tasks) rows.append(row("TASK", Object.assign({ check: { checked: t.completed } }, t), depth + 1, { child: true, fold: h("span", { class: "fold" }) }));
+      for (const hb of habits) rows.append(row("HABIT", hb, depth + 1, { child: true, fold: h("span", { class: "fold" }) }));
+      walk(i.id, depth + 1);
+    }
+  };
+  walk(0, 0);
+}
+
+function clock(m) { return String(Math.floor(m / 60) % 24).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); }
+
+function schedule(rows, items) {
+  const schedules = (S.list.schedules || []).slice().sort((a, b) => (b.active - a.active));
+  for (const s of schedules) {
+    const blocks = items.filter((b) => b.scheduleId === s.id && matches(b)).sort((a, b) => a.start - b.start);
+    if (!blocks.length) continue;
+    rows.append(h("div", { class: "group" }, s.name + (s.active && schedules.length > 1 ? " · on show" : "")));
+    blocks.forEach((b) => rows.append(row("BLOCK", Object.assign({}, b, { lines: [clock(b.start) + " – " + clock(b.end)].concat(b.lines || []), meta: [] }), 0)));
+  }
+}
+
+async function tick(type, id, checked, all) {
+  try {
+    const r = await api("POST", "item/" + type + "/" + id + "/check", { checked, all: !!all });
+    if (r.open) {
+      if (confirm("This plan has " + r.open + " open " + (r.open === 1 ? "subplan" : "subplans") + ". Complete it together with all of them?")) return tick(type, id, true, true);
+    }
+  } catch (e) { toast(e.message); }
+  await reloadList();
+}
+
+// The editor.
+function dirty() { return S.form != null && JSON.stringify(S.form) !== S.clean; }
+
+function confirmLeave() {
+  return !dirty() || confirm("Leave without saving your changes?");
+}
+
+async function openItem(type, id, quiet) {
+  if (!quiet && !confirmLeave()) return;
+  try {
+    if ((type === "PLAN" || type === "IDEA") && !S.lists[type]) S.lists[type] = await api("GET", "list/" + type);
+    const item = await api("GET", "item/" + type + "/" + id);
+    S.sel = { type, id };
+    S.item = item;
+    S.form = JSON.parse(JSON.stringify(item.fields));
+    S.clean = JSON.stringify(S.form);
+    S.stale = false;
+    if (!quiet) S.linkTo = null;
+    renderEditor();
+    renderList();
+  } catch (e) {
+    if (e instanceof NeedsPairing) return showPairing();
+    if (quiet) { closeEditor(); return; }
+    toast(e.message);
+  }
+}
+
+function closeEditor() {
+  S.sel = S.item = S.form = S.clean = null;
+  $(".editor").replaceChildren(h("p", { class: "empty" }, "Choose an item, or add one."));
+  renderList();
+}
+
+function shown(field) {
+  if (!field.showIf) return true;
+  return Object.entries(field.showIf).every(([k, values]) => values.includes(S.form[k]));
+}
+
+function renderEditor() {
+  const box = $(".editor");
+  if (!box || !S.item) return;
+  const { type, id } = S.sel;
+  const t = tabOf(type);
+  const fields = S.state.schema[type] || [];
+  const form = h("div", {});
+  const redraw = () => {
+    form.replaceChildren(...fields.filter(shown).map((f) => fieldView(f, redraw)));
+  };
+  redraw();
+  const saveBtn = h("button", { class: "primary", onclick: save }, "Save");
+  box.replaceChildren(...[
+    h("div", { class: "head" },
+      h("h2", {}, id === 0 ? "New " + t.singular.toLowerCase() : t.singular),
+      h("button", { onclick: () => { if (confirmLeave()) closeEditor(); } }, "Close")),
+    S.stale && h("div", { class: "banner warn" }, "This changed on the phone while you were editing.",
+      h("button", { onclick: () => openItem(type, id, true) }, "Load the phone's version")),
+    S.linkTo && id === 0 && h("div", { class: "banner" }, "It will be linked to " + S.linkToTitle + " when saved."),
+    form,
+    h("div", { class: "actions" }, saveBtn,
+      id !== 0 && h("button", { class: "danger", onclick: remove }, "Delete")),
+    id !== 0 && extras(type, id)].filter(Boolean));
+}
+
+function fieldView(f, redraw) {
+  const v = S.form[f.key];
+  const set = (x) => { S.form[f.key] = x; };
+  const label = h("label", {}, f.label + (f.required ? " *" : ""));
+  switch (f.kind) {
+    case "text":
+      return h("div", { class: "field" }, label, h("input", { type: "text", value: v ?? "", oninput: (e) => set(e.target.value) }));
+    case "multiline": {
+      const ta = h("textarea", { rows: Math.min(14, Math.max(3, String(v ?? "").split("\n").length + 1)), oninput: (e) => set(e.target.value) });
+      ta.value = v ?? "";
+      return h("div", { class: "field" }, label, ta);
+    }
+    case "int":
+      return h("div", { class: "field" }, label, h("input", { type: "number", value: v ?? "", oninput: (e) => set(e.target.value === "" ? null : parseInt(e.target.value, 10)) }));
+    case "bool":
+      return h("div", { class: "field check" }, h("label", {}, h("input", { type: "checkbox", checked: !!v, onchange: (e) => { set(e.target.checked); redraw(); } }), f.label));
+    case "date":
+      return h("div", { class: "field" }, label, h("div", { class: "inline" },
+        h("input", { type: "date", value: v || "", onchange: (e) => set(e.target.value || null) }),
+        v && h("button", { class: "link", onclick: () => { set(null); redraw(); } }, "Clear")));
+    case "time":
+      return h("div", { class: "field" }, label, h("input", {
+        type: "time", value: v == null ? "" : clock(v),
+        onchange: (e) => { const [hh, mm] = e.target.value.split(":").map(Number); set(e.target.value ? hh * 60 + mm : null); },
+      }));
+    case "enum":
+      return h("div", { class: "field" }, label, h("select", { onchange: (e) => { set(e.target.value); redraw(); } },
+        f.options.map((o) => h("option", { value: o.value, selected: String(v ?? "") === o.value }, o.label))));
+    case "weekdays": {
+      const names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+      return h("div", { class: "field" }, label, h("div", { class: "days" }, names.map((n, i) => h("button", {
+        class: (v & (1 << i)) ? "on" : null, type: "button",
+        onclick: () => { set((v || 0) ^ (1 << i)); redraw(); },
+      }, n))));
+    }
+    case "parent": {
+      const own = S.sel.id;
+      const items = (S.lists[S.sel.type] || { items: [] }).items;
+      const below = new Set([own]);
+      let grew = true;
+      while (grew) { grew = false; for (const i of items) if (i.parentId && below.has(i.parentId) && !below.has(i.id)) { below.add(i.id); grew = true; } }
+      const options = items.filter((i) => !below.has(i.id)).sort((a, b) => a.title.localeCompare(b.title));
+      return h("div", { class: "field" }, label, h("select", { onchange: (e) => set(e.target.value ? Number(e.target.value) : null) },
+        h("option", { value: "", selected: !v }, "None (top level)"),
+        options.map((i) => h("option", { value: String(i.id), selected: v === i.id }, i.title))));
+    }
+    case "lines":
+    case "checklist": {
+      const checklist = f.kind === "checklist";
+      const list = Array.isArray(v) ? v : [];
+      const text = (x) => (checklist ? x.text : x);
+      const box = h("div", { class: "lines" });
+      list.forEach((x, i) => box.append(h("div", { class: "line" },
+        checklist && h("input", { type: "checkbox", checked: x.done, onchange: (e) => { x.done = e.target.checked; } }),
+        h("input", { type: "text", value: text(x), oninput: (e) => { if (checklist) x.text = e.target.value; else list[i] = e.target.value; } }),
+        h("button", { class: "icon", title: "Up", disabled: i === 0, onclick: () => { [list[i - 1], list[i]] = [list[i], list[i - 1]]; redraw(); } }, "↑"),
+        h("button", { class: "icon", title: "Down", disabled: i === list.length - 1, onclick: () => { [list[i + 1], list[i]] = [list[i], list[i + 1]]; redraw(); } }, "↓"),
+        h("button", { class: "icon", title: "Remove", onclick: () => { list.splice(i, 1); redraw(); } }, "×"))));
+      const add = h("input", {
+        type: "text", placeholder: "Add a line and press Enter",
+        onkeydown: (e) => {
+          if (e.key !== "Enter" || !e.target.value.trim()) return;
+          e.preventDefault();
+          list.push(checklist ? { text: e.target.value.trim(), done: false } : e.target.value.trim());
+          set(list);
+          redraw();
+          setTimeout(() => { const all = document.querySelectorAll(".lines input[placeholder]"); all.forEach((x) => { if (x.dataset.key === f.key) x.focus(); }); });
+        },
+      });
+      add.dataset.key = f.key;
+      box.append(h("div", { class: "line" }, add));
+      return h("div", { class: "field" }, label, box);
+    }
+    default:
+      return h("div", {});
+  }
+}
+
+async function save() {
+  const { type, id } = S.sel;
+  try {
+    const r = await api("PUT", "item/" + type + "/" + id, { fields: S.form, linkTo: id === 0 ? S.linkTo : undefined });
+    if (r.warning) toast(r.warning); else toast("Saved");
+    S.linkTo = null;
+    S.clean = JSON.stringify(S.form);
+    await reloadList();
+    await openItem(type, r.id, true);
+  } catch (e) {
+    if (e instanceof NeedsPairing) return showPairing();
+    toast(e.message);
+  }
+}
+
+async function remove() {
+  const { type, id } = S.sel;
+  if (!confirm("Delete it? It goes to the recycle bin on the phone, where it can be put back.")) return;
+  try {
+    await api("DELETE", "item/" + type + "/" + id);
+    S.form = null;
+    closeEditor();
+    await reloadList();
+    toast("Moved to the recycle bin");
+  } catch (e) { toast(e.message); }
+}
+
+// Below the form: tags, links, and a book's chapters or a plan's new task.
+function extras(type, id) {
+  const it = S.item;
+  const wrap = h("div", {});
+  const refresh = () => openItem(type, id, true);
+
+  if (type === "PLAN") {
+    wrap.append(h("div", { class: "section" }, h("h3", {}, "Tasks"),
+      h("button", { onclick: () => newLinked("TASK", "PLAN:" + id, S.form.title) }, "+ Add task"),
+      " ",
+      h("button", { onclick: () => newChildPlan(id) }, "+ Add child plan")));
+  }
+
+  if (type === "BOOK") {
+    const chapters = h("div", {});
+    (it.chapters || []).forEach((c, i) => {
+      const name = h("input", { type: "text", value: c.title });
+      chapters.append(h("div", { class: "chapter" },
+        h("input", { type: "checkbox", checked: c.internalized, title: "Done", onchange: async (e) => { await act("chapter/" + c.id + "/internalized", { internalized: e.target.checked }); refresh(); } }),
+        name,
+        h("span", { class: "count" }, "Read " + c.readCount + "×"),
+        h("button", { class: "icon", title: "Read once more", onclick: async () => { await act("chapter/" + c.id + "/read", { delta: 1 }); refresh(); } }, "+1"),
+        h("button", { class: "icon", title: "Rename", onclick: async () => { await act("chapter/" + c.id + "/rename", { title: name.value }); refresh(); } }, "✓"),
+        h("button", { class: "icon", title: "Up", disabled: i === 0, onclick: async () => { await act("chapter/" + c.id + "/move", { offset: -1 }); refresh(); } }, "↑"),
+        h("button", { class: "icon", title: "Down", disabled: i === it.chapters.length - 1, onclick: async () => { await act("chapter/" + c.id + "/move", { offset: 1 }); refresh(); } }, "↓"),
+        h("button", { class: "icon", title: "Delete", onclick: async () => { if (confirm("Delete this chapter?")) { await act("chapter/" + c.id + "/delete", {}); refresh(); } } }, "×")));
+    });
+    const add = h("input", {
+      type: "text", placeholder: "Add a chapter and press Enter",
+      onkeydown: async (e) => {
+        if (e.key !== "Enter" || !e.target.value.trim()) return;
+        await act("item/BOOK/" + id + "/chapters", { title: e.target.value.trim() });
+        refresh();
+      },
+    });
+    wrap.append(h("div", { class: "section" }, h("h3", {}, "Chapters"), chapters, add));
+  }
+
+  const tags = h("div", {}, (it.tags || []).map((t) => h("span", { class: "chip" }, "#" + t.name,
+    h("button", { class: "icon", title: "Remove", onclick: async () => { await call("DELETE", "item/" + type + "/" + id + "/tags/" + t.id); refresh(); } }, "×"))));
+  const addTag = h("input", {
+    type: "text", placeholder: "Add a tag and press Enter",
+    onkeydown: async (e) => {
+      if (e.key !== "Enter" || !e.target.value.trim()) return;
+      await act("item/" + type + "/" + id + "/tags", { name: e.target.value.trim() });
+      refresh();
+    },
+  });
+  wrap.append(h("div", { class: "section" }, h("h3", {}, "Tags"), tags, h("div", { class: "picker" }, addTag)));
+
+  const links = h("div", { class: "links" }, (it.links || []).map((l) => h("div", { class: "link" },
+    h("span", { class: "kind" }, l.typeLabel),
+    h("a", { onclick: () => openLinked(l.type, l.id) }, l.title || "Untitled"),
+    l.label && h("span", { class: "label" }, l.label),
+    h("button", { class: "icon", title: "Unlink", onclick: async () => { await call("DELETE", "item/" + type + "/" + id + "/links/" + l.type + "/" + l.id); refresh(); } }, "×"))));
+  wrap.append(h("div", { class: "section" }, h("h3", {}, "Linked items"), links, linkPicker(type, id, refresh)));
+  return wrap;
+}
+
+function linkPicker(type, id, refresh) {
+  const hits = h("div", { class: "hits", hidden: true });
+  let timer = null;
+  const input = h("input", {
+    type: "text", placeholder: "Link to… (type to search every tab)",
+    oninput: (e) => {
+      clearTimeout(timer);
+      const q = e.target.value.trim();
+      if (!q) { hits.hidden = true; return; }
+      timer = setTimeout(async () => {
+        const r = await api("GET", "search?q=" + encodeURIComponent(q)).catch(() => ({ items: [] }));
+        const linked = new Set((S.item.links || []).map((l) => l.type + ":" + l.id));
+        const found = r.items.filter((x) => !(x.type === type && x.id === id) && !linked.has(x.type + ":" + x.id));
+        hits.replaceChildren(...found.map((x) => h("div", {
+          class: "hit",
+          onclick: async () => { hits.hidden = true; input.value = ""; await act("item/" + type + "/" + id + "/links", { type: x.type, id: x.id }); refresh(); },
+        }, h("span", { class: "kind" }, x.typeLabel), x.title || "Untitled", x.subtitle ? " — " + x.subtitle : "")));
+        hits.hidden = found.length === 0;
+      }, 200);
+    },
+    onblur: () => setTimeout(() => { hits.hidden = true; }, 200),
+  });
+  return h("div", { class: "picker" }, input, hits);
+}
+
+async function call(method, path, body) {
+  try { return await api(method, path, body); } catch (e) { toast(e.message); return null; }
+}
+const act = (path, body) => call("POST", path, body);
+
+async function openLinked(type, id) {
+  if (!confirmLeave()) return;
+  if (S.state.tabs.some((t) => t.type === type) && type !== S.tab) {
+    S.form = null;
+    await openTab(type);
+  }
+  if (type === "CHAPTER") { toast("Chapters are edited on their book's page."); return; }
+  await openItem(type, id, true);
+}
+
+async function newLinked(type, linkTo, title) {
+  if (!confirmLeave()) return;
+  S.form = null;
+  if (type !== S.tab) await openTab(type);
+  await openItem(type, 0, true);
+  S.linkTo = linkTo;
+  S.linkToTitle = "“" + (title || "the plan") + "”";
+  renderEditor();
+}
+
+async function newChildPlan(parentId) {
+  if (!confirmLeave()) return;
+  await openItem("PLAN", 0, true);
+  S.form.parentId = parentId;
+  S.clean = JSON.stringify(S.form);
+  renderEditor();
+}
+
+start();

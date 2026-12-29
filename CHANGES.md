@@ -4,6 +4,22 @@ The design record is ARCHITECTURE.md (one section per decision, with the alterna
 This file says what changed, why, where things stand and how to build, so any Claude session
 (Claude Code, Claude desktop or Claude Duet) can take over.
 
+## 2026-12-29: Manage Everything 1.17, desktop access step (a) (ARCHITECTURE §2.103)
+
+Made in Claude Code, at Zeeshan's request ("a web interface on a desktop to be able to edit the data in the app …
+which will connect to the android app if it is on the same wifi network").
+- Settings › Desktop access: a switch, the address to open, the pairing code, and the paired browsers with Remove.
+  While it is on, a notification shows the address and has Turn off.
+- `desktop/`: `SelfSignedCert`, `HttpServer`, `DesktopAccess` (pairing and tokens), `DesktopApi` (the JSON API),
+  `DesktopServer` (the change counter) and `DesktopService` (the foreground service, plus the restart receiver).
+  The pages are in `assets/desktop/`.
+- Tests: `HttpServerTest` (certificate, TLS round-trip, local addresses) and `DesktopApiTest` (pairing, the header,
+  editing every kind of item, plan completion, tags, links, chapters). `DesktopServeForBrowserTest` is skipped
+  unless `DESKTOP_SERVE=<port>` is set. With it set, the test serves the sample data so a Playwright script can
+  drive the pages; the pages were checked that way in Chromium.
+- Not yet tried on a phone. The things to check there: the notification, staying on with the screen off, and
+  the address shown.
+
 ## 2026-12-29: Manage Everything 1.16, tasks from a plan and images in backups (ARCHITECTURE §2.100, §2.102)
 
 Made in Claude Code, at Zeeshan's request.
