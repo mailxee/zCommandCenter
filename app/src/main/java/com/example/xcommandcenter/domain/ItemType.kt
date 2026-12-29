@@ -17,6 +17,7 @@ enum class ItemType(val tabLabel: String, val singular: String, val isTab: Boole
     BLOCK("Schedule", "Block"),
     PERSON("People", "Person"),
     IDEA("Ideas", "Idea"),
+    DECISION("Decisions", "Decision"),
     CHAPTER("Chapters", "Chapter", isTab = false);
 
     /**

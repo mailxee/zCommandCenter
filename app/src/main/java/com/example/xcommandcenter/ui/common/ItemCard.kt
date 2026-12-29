@@ -178,6 +178,30 @@ fun noteCardText(note: NoteEntity, listCount: Int) = CardText(
     meta = listOfNotNull(if (listCount > 0) "List of ${listCount.items()}" else null),
 )
 
+/**
+ * A decision (§2.105): its question, then what was chosen (or, while open, the context), and its
+ * status, options and review date; a review that is due is emphasized.
+ */
+fun decisionCardText(decision: com.example.xcommandcenter.data.entity.DecisionEntity, options: List<String>?, today: java.time.LocalDate) = CardText(
+    title = decision.question.ifBlank { "Untitled decision" },
+    lines = listOfNotNull(
+        options?.getOrNull(decision.chosen)?.takeIf { decision.status.frozen }?.let { "Chose: $it" } ?: decision.context.ifBlank { null },
+    ),
+    emphasis = critical(decision.priority) || decisionReviewDue(decision, today),
+    priority = decision.priority,
+    meta = listOfNotNull(
+        decision.status.label,
+        options?.size?.takeIf { it > 0 }?.let { if (it == 1) "1 option" else "$it options" },
+        decision.reviewOn?.takeIf { decision.status == com.example.xcommandcenter.domain.DecisionStatus.DECIDED }?.let {
+            if (!it.isAfter(today)) "Review due" else "Review ${it.display()}"
+        },
+    ),
+)
+
+/** A decided decision whose review date has come. */
+fun decisionReviewDue(decision: com.example.xcommandcenter.data.entity.DecisionEntity, today: java.time.LocalDate): Boolean =
+    decision.status == com.example.xcommandcenter.domain.DecisionStatus.DECIDED && decision.reviewOn?.isAfter(today) == false
+
 /** Adds "🖼 2" to a card whose item has [count] images (§2.100). */
 fun CardText.withImages(count: Int?): CardText = if (count == null || count <= 0) this else copy(meta = meta + "🖼 $count")
 

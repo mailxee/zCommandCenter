@@ -2,7 +2,7 @@ package com.example.xcommandcenter.data.db
 
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
-import com.example.xcommandcenter.data.entity.ITEM_INDEX_QUERY
+import com.example.xcommandcenter.data.entity.ITEM_INDEX_QUERY_16
 
 /**
  * Version 16: the Goals tab is gone. Any goal still there becomes a top-level Vision in Ideas, as
@@ -66,6 +66,6 @@ object GoalsToVisions {
         db.execSQL("DROP VIEW IF EXISTS item_index")
         db.execSQL("DROP TABLE IF EXISTS goals")
         // Room compares the view's text trimmed, as it writes it itself.
-        db.execSQL("CREATE VIEW `item_index` AS ${ITEM_INDEX_QUERY.trim()}")
+        db.execSQL("CREATE VIEW `item_index` AS ${ITEM_INDEX_QUERY_16.trim()}")
     }
 }

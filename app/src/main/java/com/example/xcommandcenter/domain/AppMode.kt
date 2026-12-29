@@ -52,6 +52,7 @@ data class TabModes(val modes: Map<ItemType, TabMode> = emptyMap()) {
             ItemType.BLOCK to TabMode.DO, ItemType.PLAN to TabMode.DO, ItemType.TASK to TabMode.DO,
             ItemType.HABIT to TabMode.DO, ItemType.NOTE to TabMode.BOTH, ItemType.PERSON to TabMode.BOTH,
             ItemType.IDEA to TabMode.THINK, ItemType.QUOTE to TabMode.THINK, ItemType.BOOK to TabMode.THINK,
+            ItemType.DECISION to TabMode.THINK,
         )
 
         /** Reads [encode]'s form; anything unreadable keeps its default. */

@@ -7,16 +7,27 @@ object TabOrder {
      * thinking side, ideas first, so Think mode opens on them.
      */
     val default: List<ItemType> = listOf(
-        ItemType.BLOCK, ItemType.PLAN, ItemType.TASK, ItemType.HABIT, ItemType.IDEA, ItemType.NOTE, ItemType.BOOK,
+        ItemType.BLOCK, ItemType.PLAN, ItemType.TASK, ItemType.HABIT, ItemType.IDEA, ItemType.DECISION, ItemType.NOTE, ItemType.BOOK,
         ItemType.QUOTE, ItemType.PERSON,
     )
 
-    /** Unknown names are dropped and tabs missing from [stored] are appended in default order. */
+    /**
+     * Unknown names are dropped. A tab missing from [stored] (one newer than the stored order, such
+     * as Decisions) goes after the tab before it in the default order, or at the end when that one
+     * is missing too; so tabs left out of a backup's Settings sheet follow the listed ones.
+     */
     fun parse(stored: String?): List<ItemType> {
         val known = stored.orEmpty().split(',')
             .mapNotNull { name -> ItemType.tabs.firstOrNull { it.name == name } }
             .distinct()
-        return known + default.filterNot { it in known }
+        if (known.isEmpty()) return default
+        val order = known.toMutableList()
+        default.forEachIndexed { i, tab ->
+            if (tab in order) return@forEachIndexed
+            val before = default.take(i).lastOrNull { it in order }
+            if (before == null) order.add(tab) else order.add(order.indexOf(before) + 1, tab)
+        }
+        return order
     }
 
     fun serialize(order: List<ItemType>): String = order.joinToString(",") { it.name }

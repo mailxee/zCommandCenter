@@ -150,6 +150,16 @@ fun AppNavHost(
                 ItemType.QUOTE -> QuoteDetailScreen(onBack = back, onOpen = open)
                 ItemType.BLOCK -> BlockDetailScreen(onBack = back, onOpen = open)
                 ItemType.PERSON -> PersonDetailScreen(onBack = back, onOpen = open)
+                ItemType.DECISION -> com.example.xcommandcenter.ui.decision.DecisionDetailScreen(
+                    onBack = back,
+                    onOpen = open,
+                    onCreateTask = { id -> navController.navigate(Routes.newItem(ItemType.TASK, link = ItemRef(ItemType.DECISION, id))) },
+                    onRevisited = { ref ->
+                        // The new decision opens in this one's place; back goes to where this was opened from.
+                        navController.popBackStack()
+                        open(ref)
+                    },
+                )
                 ItemType.IDEA -> IdeaDetailScreen(
                     onBack = back,
                     onOpen = open,

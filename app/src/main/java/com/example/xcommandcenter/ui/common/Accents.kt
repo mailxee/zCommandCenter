@@ -20,6 +20,7 @@ private fun defaultAccent(tab: ItemType): StyleColor = when (tab) {
     ItemType.QUOTE -> StyleColor.PINK
     ItemType.PERSON -> StyleColor.ORANGE
     ItemType.IDEA -> StyleColor.AMBER
+    ItemType.DECISION -> StyleColor.PURPLE
 }
 
 /** [type]'s tab color, readable on the theme's surface: for its icon, the tab indicator and the add button. */
@@ -44,6 +45,7 @@ fun tabIcon(type: ItemType): Int = when (type.tab) {
     ItemType.QUOTE -> R.drawable.ic_tab_quote
     ItemType.PERSON -> R.drawable.ic_tab_person
     ItemType.IDEA -> R.drawable.ic_idea
+    ItemType.DECISION -> R.drawable.ic_tab_decision
 }
 
 /** The strip down a card's left edge and its priority label: red, orange, blue-grey, light grey. */

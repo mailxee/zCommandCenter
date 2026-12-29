@@ -77,6 +77,7 @@ class ItemCardSource(
     private val reminders: ReminderRepository,
     /** How many images each item has (§2.100). */
     private val imageCounts: Flow<Map<ItemRef, Int>> = kotlinx.coroutines.flow.flowOf(emptyMap()),
+    private val decisions: com.example.xcommandcenter.data.repository.DecisionRepository? = null,
 ) {
     val terms: Flow<Glossary.Terms> = glossary.terms
 
@@ -110,10 +111,16 @@ class ItemCardSource(
     /** Every item's card text and control, for desktop access's lists (§2.103). */
     val allTexts: Flow<Map<ItemRef, Pair<CardText, CardControl?>>> get() = texts
 
+    private val decisionTexts: Flow<Map<ItemRef, Pair<CardText, CardControl?>>> =
+        if (decisions == null) kotlinx.coroutines.flow.flowOf(emptyMap())
+        else combine(decisions.observeAll(), decisions.observeOptionTitles(), today) { list, options, today ->
+            list.associate { ItemRef(ItemType.DECISION, it.id) to (decisionCardText(it, options[it.id], today) to null) }
+        }
+
     private val texts: Flow<Map<ItemRef, Pair<CardText, CardControl?>>> =
-        combine(baseTexts, ideas.observeAll(), ideas.observeListCounts(), imageCounts) { base, ideaList, ideaLists, images ->
+        combine(baseTexts, ideas.observeAll(), ideas.observeListCounts(), imageCounts, decisionTexts) { base, ideaList, ideaLists, images, decided ->
             val byId = ideaList.associateBy { it.id }
-            val all = base + ideaList.associate { ItemRef(ItemType.IDEA, it.id) to (ideaCardText(it, byId[it.parentId], listCount = ideaLists[it.id] ?: 0) to null) }
+            val all = base + decided + ideaList.associate { ItemRef(ItemType.IDEA, it.id) to (ideaCardText(it, byId[it.parentId], listCount = ideaLists[it.id] ?: 0) to null) }
             if (images.isEmpty()) all else all.mapValues { (ref, v) -> v.first.withImages(images[ref]) to v.second }
         }
 

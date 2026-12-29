@@ -92,13 +92,14 @@ class AppContainer(context: Context) {
     val blockRepository = BlockRepository(database.blockDao(), reminderRepository, bin = recycleBin)
     val personRepository = PersonRepository(database.personDao(), reminderRepository, bin = recycleBin)
     val ideaRepository = IdeaRepository(database.ideaDao(), noteRepository, reminderRepository, database, bin = recycleBin, levels = levelRepository)
+    val decisionRepository = com.example.xcommandcenter.data.repository.DecisionRepository(database.decisionDao(), reminderRepository, bin = recycleBin)
     val revisionPrefsRepository = RevisionPrefsRepository(context)
     val revisionRepository = RevisionRepository(database.revisionDao(), database.ideaDao(), database.noteDao(), revisionPrefsRepository)
     val glossaryRepository = GlossaryRepository(database.glossaryDao())
     val itemCardSource = ItemCardSource(
         taskRepository, habitRepository, planRepository, noteRepository, bookRepository, quoteRepository,
         blockRepository, personRepository, ideaRepository, glossaryRepository, scheduleRepository, linkRepository, tagRepository, reminderRepository,
-        imageRepository.counts,
+        imageRepository.counts, decisionRepository,
     )
     val backupRepository = BackupRepository(
         context, database.backupDao(), reminderRepository, tabOrderRepository, itemStyleRepository, scheduleChoiceRepository, modeRepository,

@@ -47,7 +47,7 @@ enum class TaskSort(val label: String) {
 enum class PrioritySort(val label: String) { CUSTOM("Custom"), PRIORITY("Priority") }
 
 /** The tabs sorted and filtered by [PrioritySort] and a priority filter; Tasks have their own sorts but the same priority filter. */
-val priorityTabs: Set<ItemType> = setOf(ItemType.HABIT, ItemType.PLAN, ItemType.NOTE, ItemType.BOOK, ItemType.QUOTE, ItemType.PERSON, ItemType.IDEA)
+val priorityTabs: Set<ItemType> = setOf(ItemType.HABIT, ItemType.PLAN, ItemType.NOTE, ItemType.BOOK, ItemType.QUOTE, ItemType.PERSON, ItemType.IDEA, ItemType.DECISION)
 
 enum class RepeatFilter(val label: String) {
     ALL("All"),
@@ -103,3 +103,26 @@ internal fun Set<ItemRef>?.has(ref: ItemRef): Boolean = this == null || ref in t
 
 /** A tab's counter: [shown] of [total] items. */
 data class TabCount(val shown: Int, val total: Int)
+
+/** The Decisions tab's chips (§2.105): which decisions it lists. */
+enum class DecisionShown(val label: String) {
+    /** Open, and decided but not yet reviewed. */
+    CURRENT("Current"),
+    OPEN("Open"),
+    TO_REVIEW("To review"),
+    /** Reviewed, and superseded by a later decision. */
+    HISTORY("History"),
+    ALL("All"),
+    ;
+
+    fun shows(decision: com.example.xcommandcenter.data.entity.DecisionEntity, today: java.time.LocalDate): Boolean {
+        val status = decision.status
+        return when (this) {
+            CURRENT -> status == com.example.xcommandcenter.domain.DecisionStatus.OPEN || status == com.example.xcommandcenter.domain.DecisionStatus.DECIDED
+            OPEN -> status == com.example.xcommandcenter.domain.DecisionStatus.OPEN
+            TO_REVIEW -> com.example.xcommandcenter.ui.common.decisionReviewDue(decision, today)
+            HISTORY -> status == com.example.xcommandcenter.domain.DecisionStatus.REVIEWED || status == com.example.xcommandcenter.domain.DecisionStatus.SUPERSEDED
+            ALL -> true
+        }
+    }
+}

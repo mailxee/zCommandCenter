@@ -29,6 +29,7 @@ object Glossary {
         ItemType.QUOTE -> "Words worth keeping, with their author and source."
         ItemType.PERSON -> "Someone whose thinking, work or company matters to you."
         ItemType.IDEA -> "A thought worth keeping: a vision, belief, principle, idea or question, nested under broader ones."
+        ItemType.DECISION -> "A choice to make or made: the options weighed, why one was chosen, and how it turned out."
     }
 
     /** The starting labels' definitions, by their key; labels the user adds start with none. */

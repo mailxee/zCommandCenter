@@ -48,6 +48,7 @@ object AppViewModelProvider {
         initializer { with(container()) { BookDetailViewModel(createSavedStateHandle(), bookRepository, linkRepository, tagRepository, itemCardSource, reminderRepository) } }
         initializer { with(container()) { ChapterDetailViewModel(createSavedStateHandle(), bookRepository, linkRepository, tagRepository, itemCardSource, reminderRepository) } }
         initializer { with(container()) { PersonDetailViewModel(createSavedStateHandle(), personRepository, linkRepository, tagRepository, itemCardSource, reminderRepository) } }
+        initializer { with(container()) { com.example.xcommandcenter.ui.decision.DecisionDetailViewModel(createSavedStateHandle(), decisionRepository, linkRepository, tagRepository, itemCardSource, reminderRepository) } }
         initializer { with(container()) { QuoteDetailViewModel(createSavedStateHandle(), quoteRepository, linkRepository, tagRepository, itemCardSource, reminderRepository) } }
         initializer { with(container()) { AddHabitHandoffViewModel(handoffGate) } }
         initializer { with(container()) { MarkHabitViewModel(handoffGate, habitRepository) } }

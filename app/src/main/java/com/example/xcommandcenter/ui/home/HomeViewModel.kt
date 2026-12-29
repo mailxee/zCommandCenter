@@ -18,6 +18,7 @@ import com.example.xcommandcenter.data.backup.IdeaNetworkFiles
 import com.example.xcommandcenter.data.backup.IdeaImportPreview
 import com.example.xcommandcenter.data.backup.ImportException
 import com.example.xcommandcenter.data.repository.PersonLists
+import com.example.xcommandcenter.data.entity.DecisionEntity
 import com.example.xcommandcenter.data.entity.PersonEntity
 import com.example.xcommandcenter.data.entity.IdeaEntity
 import com.example.xcommandcenter.domain.IdeaKind
@@ -78,6 +79,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     private val booksRepo = container.bookRepository
     private val quotesRepo = container.quoteRepository
     private val peopleRepo = container.personRepository
+    private val decisionsRepo = container.decisionRepository
     private val ideasRepo = container.ideaRepository
     private val blocksRepo = container.blockRepository
     private val schedulesRepo = container.scheduleRepository
@@ -169,8 +171,8 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         tasksRepo.observeChecklistTexts(),
         combine(notesRepo.observeListTexts(), peopleRepo.observeLists(), ideasRepo.observeListTexts(), ::Triple),
         booksRepo.observeChapterTitles(),
-        tagsRepo.observeTagsByItem(),
-    ) { query, checklists, (lists, personLists, ideaLists), chapters, tags ->
+        combine(tagsRepo.observeTagsByItem(), decisionsRepo.observeOptionTitles(), ::Pair),
+    ) { query, checklists, (lists, personLists, ideaLists), chapters, (tags, decisionOptions) ->
         if (query.isBlank()) return@combine SearchScope(query)
         val extra = HashMap<ItemRef, MutableList<String>>()
         fun add(ref: ItemRef, texts: List<String>) = extra.getOrPut(ref) { mutableListOf() }.addAll(texts)
@@ -179,6 +181,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         ideaLists.forEach { (id, texts) -> add(ItemRef(ItemType.IDEA, id), texts) }
         chapters.forEach { (id, texts) -> add(ItemRef(ItemType.BOOK, id), texts) }
         personLists.forEach { (id, person) -> add(ItemRef(ItemType.PERSON, id), person.profiles + person.items) }
+        decisionOptions.forEach { (id, titles) -> add(ItemRef(ItemType.DECISION, id), titles) }
         tags.forEach { (ref, itemTags) -> add(ref, itemTags.map { it.name }) }
         SearchScope(query, extra)
     }
@@ -351,6 +354,17 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
 
     val people: StateFlow<List<PersonEntity>> =
         peopleRepo.observeAll().sortedAndFiltered(ItemType.PERSON, { it.id }, { it.priority }) { listOf(it.name, it.bio) }
+
+    val decisions: StateFlow<List<DecisionEntity>> =
+        decisionsRepo.observeAll().sortedAndFiltered(ItemType.DECISION, { it.id }, { it.priority }) {
+            listOf(it.question, it.context, it.reasons, it.expected, it.premortem, it.outcome, it.lessons)
+        }
+
+    /** Each decision's option titles, for its card. */
+    val decisionOptions: StateFlow<Map<Long, List<String>>> = decisionsRepo.observeOptionTitles().stateIn(emptyMap())
+
+    /** The Decisions tab's status chip; like tag choices, it lasts while the app runs. */
+    val decisionShown = MutableStateFlow(DecisionShown.CURRENT)
 
     /** The Ideas tab's kind chips. Like tag choices, they last while the app runs. */
     val ideaKinds = MutableStateFlow(IdeaKindFilter())
@@ -558,6 +572,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                 count(ItemType.QUOTE, quotes, quotesRepo.observeAll().map { all -> all.map { it.id } }),
                 count(ItemType.BLOCK, blocks, activeBlocks.map { all -> all.map { it.id } }),
                 count(ItemType.PERSON, people, peopleRepo.observeAll().map { all -> all.map { it.id } }),
+                count(ItemType.DECISION, decisions, decisionsRepo.observeAll().map { all -> all.map { it.id } }),
                 combine(ideaView, ideasRepo.observeAll(), network) { (_, shown), all, network ->
                     ItemType.IDEA to TabCount(shown, all.count { network.has(ItemRef(ItemType.IDEA, it.id)) })
                 },
@@ -656,6 +671,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                 ItemType.BOOK -> books.value.map { it.book.id }
                 ItemType.QUOTE -> quotes.value.map { it.id }
                 ItemType.PERSON -> people.value.map { it.id }
+                ItemType.DECISION -> decisions.value.map { it.id }
                 ItemType.IDEA -> {
                     val shownIdeas = ideaTree.value.map { it.node }
                     val parentId = shownIdeas.firstOrNull { it.id == id }?.parentId
@@ -683,6 +699,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         ItemType.BOOK -> booksRepo.observeAllWithProgress().first().map { it.book.id }
         ItemType.QUOTE -> quotesRepo.observeAll().first().map { it.id }
         ItemType.PERSON -> peopleRepo.observeAll().first().map { it.id }
+        ItemType.DECISION -> decisionsRepo.observeAll().first().map { it.id }
         ItemType.IDEA -> {
             val all = ideasRepo.observeAll().first()
             val parentId = all.firstOrNull { it.id == anyId }?.parentId
@@ -700,6 +717,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         ItemType.BOOK -> booksRepo.reorder(ids)
         ItemType.QUOTE -> quotesRepo.reorder(ids)
         ItemType.PERSON -> peopleRepo.reorder(ids)
+        ItemType.DECISION -> decisionsRepo.reorder(ids)
         ItemType.IDEA -> ideasRepo.reorder(ids)
         ItemType.BLOCK -> Unit
         ItemType.CHAPTER -> Unit

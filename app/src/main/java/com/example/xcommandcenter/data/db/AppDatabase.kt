@@ -10,6 +10,12 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.xcommandcenter.data.dao.BackupDao
+import com.example.xcommandcenter.data.dao.DecisionDao
+import com.example.xcommandcenter.data.entity.DecisionCriterionEntity
+import com.example.xcommandcenter.data.entity.DecisionEntity
+import com.example.xcommandcenter.data.entity.DecisionNoteEntity
+import com.example.xcommandcenter.data.entity.DecisionOptionEntity
+import com.example.xcommandcenter.data.entity.DecisionScoreEntity
 import com.example.xcommandcenter.data.dao.ImageDao
 import com.example.xcommandcenter.data.dao.LevelDao
 import com.example.xcommandcenter.data.dao.BlockDao
@@ -92,6 +98,11 @@ import com.example.xcommandcenter.data.entity.TaskEntity
         RevisionCardEntity::class,
         ImageEntity::class,
         ItemLevelEntity::class,
+        DecisionEntity::class,
+        DecisionOptionEntity::class,
+        DecisionCriterionEntity::class,
+        DecisionScoreEntity::class,
+        DecisionNoteEntity::class,
     ],
     views = [ItemIndexEntry::class],
     // Reset to 1 when Projects became Plans; databases from before that are not migrated (the app is reinstalled).
@@ -116,6 +127,7 @@ import com.example.xcommandcenter.data.entity.TaskEntity
     // 20: starred ideas.
     // 21: images with people, ideas and notes.
     // 22: who may see each item on the website (only levels chosen on purpose are stored).
+    // 23: the Decisions tab.
     version = AppDatabase.VERSION,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -138,6 +150,7 @@ import com.example.xcommandcenter.data.entity.TaskEntity
         AutoMigration(from = 19, to = 20),
         AutoMigration(from = 20, to = 21),
         AutoMigration(from = 21, to = 22),
+        AutoMigration(from = 22, to = 23),
     ],
 )
 @TypeConverters(Converters::class)
@@ -162,6 +175,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun revisionDao(): RevisionDao
     abstract fun imageDao(): ImageDao
     abstract fun levelDao(): LevelDao
+    abstract fun decisionDao(): DecisionDao
 
     /** Moves each task's and habit's single reminder into the new reminders table. */
     class CopyReminders : AutoMigrationSpec {
@@ -187,7 +201,7 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         /** The schema version; also reported to apps that read the shared data (see `ShareProvider`). */
-        const val VERSION = 22
+        const val VERSION = 23
 
         /** The upgrades Room can't write itself; the rest are the auto-migrations above. */
         val MIGRATIONS = arrayOf(GoalsToVisions.MIGRATION_15_16)

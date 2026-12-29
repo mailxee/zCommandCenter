@@ -131,6 +131,10 @@ class RecycleBin(
         ItemType.BOOK to listOf("chapters" to "bookId"),
         ItemType.PERSON to listOf("person_profiles" to "personId", "person_items" to "personId"),
         ItemType.IDEA to listOf("idea_list_items" to "ideaId"),
+        ItemType.DECISION to listOf(
+            "decision_options" to "decisionId", "decision_criteria" to "decisionId",
+            "decision_scores" to "decisionId", "decision_notes" to "decisionId",
+        ),
     )
 
     private fun table(type: ItemType) = when (type) {
@@ -143,6 +147,7 @@ class RecycleBin(
         ItemType.BLOCK -> "blocks"
         ItemType.PERSON -> "people"
         ItemType.IDEA -> "ideas"
+        ItemType.DECISION -> "decisions"
         ItemType.CHAPTER -> "chapters"
     }
 
@@ -150,6 +155,7 @@ class RecycleBin(
         val column = when (ref.type) {
             ItemType.HABIT, ItemType.PERSON -> "name"
             ItemType.QUOTE -> "text"
+            ItemType.DECISION -> "question"
             else -> "title"
         }
         db.openHelper.writableDatabase.query("SELECT $column FROM ${table(ref.type)} WHERE id = ?", arrayOf<Any>(ref.id)).use { c ->
@@ -227,7 +233,8 @@ class RecycleBin(
     /** Tables in the order rows go back: an item before its own rows, items before their links and tags. */
     private val order = listOf(
         "tasks", "checklist_items", "habits", "habit_marks", "plans", "notes", "note_list_items", "books", "chapters", "quotes",
-        "blocks", "people", "person_profiles", "person_items", "ideas", "idea_list_items", "link_labels", "tags", "item_tags", "links", "reminders",
+        "blocks", "people", "person_profiles", "person_items", "ideas", "idea_list_items",
+        "decisions", "decision_options", "decision_criteria", "decision_scores", "decision_notes", "link_labels", "tags", "item_tags", "links", "reminders",
         "images", "item_levels",
     )
 
@@ -341,7 +348,7 @@ class RecycleBin(
         private const val DAY = 24L * 60 * 60 * 1000
 
         /** Item rows: putting one back where its id is taken is an error, not a skip. */
-        private val OWN_ROWS = setOf("tasks", "habits", "plans", "notes", "books", "chapters", "quotes", "blocks", "people", "ideas")
+        private val OWN_ROWS = setOf("tasks", "habits", "plans", "notes", "books", "chapters", "quotes", "blocks", "people", "ideas", "decisions")
     }
 }
 

@@ -4,6 +4,7 @@ import com.example.xcommandcenter.domain.TabMode
 import com.example.xcommandcenter.domain.TabModes
 import com.example.xcommandcenter.data.backup.BackupData
 import com.example.xcommandcenter.data.backup.BackupFormat
+import com.example.xcommandcenter.data.backup.DecisionBackup
 import com.example.xcommandcenter.data.backup.BackupScheduleChoice
 import com.example.xcommandcenter.data.backup.ImportException
 import com.example.xcommandcenter.data.backup.Sheet
@@ -223,6 +224,42 @@ class BackupFormatTest {
     }
 
     @Test
+    fun `decisions come back with their options, criteria, scores and notes, and an older workbook has none`() {
+        val decided = com.example.xcommandcenter.data.entity.DecisionEntity(
+            id = 4, question = "Move city?", context = "A job offer", reversible = false,
+            status = com.example.xcommandcenter.domain.DecisionStatus.DECIDED, chosen = 1, reasons = "Closer to family",
+            expected = "Happier", confidence = 70, premortem = "Lonely at first", reviewOn = LocalDate.of(2027, 6, 1),
+            decidedAt = 1_700_000_000_000, verdict = com.example.xcommandcenter.domain.DecisionVerdict.NONE, createdAt = 1_689_999_960_000,
+            priority = Priority.HIGH,
+        )
+        val later = com.example.xcommandcenter.data.entity.DecisionEntity(id = 5, question = "Move city again?", revisits = 4, createdAt = 1_689_999_960_000)
+        val decisions = DecisionBackup(
+            decisions = listOf(decided, later),
+            options = listOf(
+                com.example.xcommandcenter.data.entity.DecisionOptionEntity(decisionId = 4, position = 0, title = "Stay", pros = "Friends", cons = "Rent"),
+                com.example.xcommandcenter.data.entity.DecisionOptionEntity(decisionId = 4, position = 1, title = "Move"),
+                com.example.xcommandcenter.data.entity.DecisionOptionEntity(decisionId = 99, position = 0, title = "Orphan"),
+            ),
+            criteria = listOf(com.example.xcommandcenter.data.entity.DecisionCriterionEntity(decisionId = 4, position = 0, title = "Family", weight = 5)),
+            scores = listOf(
+                com.example.xcommandcenter.data.entity.DecisionScoreEntity(4, 0, 0, 2),
+                com.example.xcommandcenter.data.entity.DecisionScoreEntity(4, 1, 0, 5),
+            ),
+            notes = listOf(com.example.xcommandcenter.data.entity.DecisionNoteEntity(decisionId = 4, at = 1_710_000_000_000, text = "Settled in")),
+        )
+        val sheets = BackupFormat.toSheets(data.copy(decisions = decisions), TabOrder.default, zone)
+        val back = BackupFormat.fromSheets(sheets, zone).data.decisions!!
+        assertEquals(listOf(decided, later), back.decisions)
+        // The orphan option is left out; ids are new ones.
+        assertEquals(decisions.options.take(2), back.options.map { it.copy(id = 0) })
+        assertEquals(decisions.criteria, back.criteria.map { it.copy(id = 0) })
+        assertEquals(decisions.scores, back.scores)
+        assertEquals(decisions.notes, back.notes.map { it.copy(id = 0) })
+        assertTrue(sheets.any { it.name == "Decision scores" })
+        assertNull(BackupFormat.fromSheets(sheets.filterNot { it.name.startsWith("Decision") }, zone).data.decisions)
+    }
+
+    @Test
     fun `a workbook without the Link labels sheet brings plain links`() {
         val sheets = BackupFormat.toSheets(data, TabOrder.default, zone).filterNot { it.name == "Link labels" }
         val back = BackupFormat.fromSheets(sheets, zone).data
@@ -355,7 +392,8 @@ class BackupFormatTest {
     fun `sheets follow the tab order, then the extra sheets`() {
         val order = TabOrder.default.reversed()
         val names = BackupFormat.toSheets(data, order, zone).map { it.name }
-        assertEquals(order.map { it.tabLabel } + listOf("Checklists", "Note lists", "Idea lists", "Profiles", "Person items", "Chapters", "Habit history", "Links", "Link labels", "Tags", "Images", "Levels", "Reminders", "Settings", "Schedules", "Glossary"), names)
+        // Decisions have a sheet only when the data came from the app with them (see the decisions test).
+        assertEquals(order.filter { it != ItemType.DECISION }.map { it.tabLabel } + listOf("Checklists", "Note lists", "Idea lists", "Profiles", "Person items", "Chapters", "Habit history", "Links", "Link labels", "Tags", "Images", "Levels", "Reminders", "Settings", "Schedules", "Glossary"), names)
     }
 
     @Test

@@ -180,6 +180,7 @@ interface LinkDao {
             UNION ALL SELECT notes FROM blocks WHERE :typeName = 'BLOCK' AND id = :id
             UNION ALL SELECT bio FROM people WHERE :typeName = 'PERSON' AND id = :id
             UNION ALL SELECT body FROM ideas WHERE :typeName = 'IDEA' AND id = :id
+            UNION ALL SELECT context FROM decisions WHERE :typeName = 'DECISION' AND id = :id
         ) LIMIT 1
         """,
     )
@@ -201,6 +202,7 @@ interface LinkDao {
             UNION ALL SELECT 'BLOCK', id, SUBSTR(TRIM(notes), 1, 240) FROM blocks
             UNION ALL SELECT 'PERSON', id, SUBSTR(TRIM(bio), 1, 240) FROM people
             UNION ALL SELECT 'IDEA', id, SUBSTR(TRIM(body), 1, 240) FROM ideas
+            UNION ALL SELECT 'DECISION', id, SUBSTR(TRIM(context), 1, 240) FROM decisions
         ) WHERE text <> ''
         """,
     )
@@ -214,6 +216,7 @@ interface LinkDao {
             UNION ALL SELECT text, position FROM note_list_items WHERE :typeName = 'NOTE' AND noteId = :id
             UNION ALL SELECT text, position FROM idea_list_items WHERE :typeName = 'IDEA' AND ideaId = :id
             UNION ALL SELECT text, position FROM person_items WHERE :typeName = 'PERSON' AND personId = :id
+            UNION ALL SELECT title, position FROM decision_options WHERE :typeName = 'DECISION' AND decisionId = :id
         ) ORDER BY position
         """,
     )
@@ -232,6 +235,7 @@ interface LinkDao {
             UNION ALL SELECT 'BLOCK', id, TRIM(notes) FROM blocks
             UNION ALL SELECT 'PERSON', id, TRIM(bio) FROM people
             UNION ALL SELECT 'IDEA', id, TRIM(body) FROM ideas
+            UNION ALL SELECT 'DECISION', id, TRIM(context) FROM decisions
         ) WHERE text <> ''
         """,
     )
@@ -245,6 +249,7 @@ interface LinkDao {
             UNION ALL SELECT 'NOTE', noteId, text, position FROM note_list_items
             UNION ALL SELECT 'IDEA', ideaId, text, position FROM idea_list_items
             UNION ALL SELECT 'PERSON', personId, text, position FROM person_items
+            UNION ALL SELECT 'DECISION', decisionId, title, position FROM decision_options
         ) WHERE TRIM(text) <> '' ORDER BY type, id, position
         """,
     )

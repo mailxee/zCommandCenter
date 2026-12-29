@@ -12,7 +12,7 @@ class TabOrderTest {
     @Test
     fun `default order starts with Schedule`() {
         assertEquals(
-            listOf(ItemType.BLOCK, ItemType.PLAN, ItemType.TASK, ItemType.HABIT, ItemType.IDEA, ItemType.NOTE, ItemType.BOOK,
+            listOf(ItemType.BLOCK, ItemType.PLAN, ItemType.TASK, ItemType.HABIT, ItemType.IDEA, ItemType.DECISION, ItemType.NOTE, ItemType.BOOK,
                 ItemType.QUOTE, ItemType.PERSON),
             TabOrder.default,
         )
@@ -25,19 +25,19 @@ class TabOrderTest {
     }
 
     @Test
-    fun `unknown names are dropped and missing tabs appended`() {
+    fun `unknown names are dropped and missing tabs go after the tab before them`() {
         val parsed = TabOrder.parse("QUOTE,BOGUS,GOAL,TASK,CHAPTER")
-        assertEquals(ItemType.QUOTE, parsed[0])
-        assertEquals(ItemType.TASK, parsed[1])
-        assertEquals(ItemType.tabs.toSet(), parsed.toSet())
-        assertEquals(9, parsed.size)
+        // QUOTE then TASK as stored; each missing tab goes after the one before it in the default order, or at the end.
+        assertEquals(
+            listOf(ItemType.QUOTE, ItemType.PERSON, ItemType.TASK, ItemType.HABIT, ItemType.IDEA, ItemType.DECISION, ItemType.NOTE, ItemType.BOOK, ItemType.BLOCK, ItemType.PLAN),
+            parsed,
+        )
     }
 
     @Test
-    fun `an order stored before the People tab gets it at the end`() {
-        val parsed = TabOrder.parse("QUOTE,BOOK,NOTE,HABIT,TASK,PLAN,GOAL,BLOCK")
-        assertEquals(listOf(ItemType.IDEA, ItemType.PERSON), parsed.takeLast(2))
-        assertEquals(ItemType.QUOTE, parsed.first())
+    fun `an order stored before Decisions gets it after Ideas`() {
+        val parsed = TabOrder.parse("BLOCK,PLAN,TASK,HABIT,NOTE,IDEA,QUOTE,BOOK,PERSON")
+        assertEquals(listOf(ItemType.BLOCK, ItemType.PLAN, ItemType.TASK, ItemType.HABIT, ItemType.NOTE, ItemType.IDEA, ItemType.DECISION, ItemType.QUOTE, ItemType.BOOK, ItemType.PERSON), parsed)
     }
 
     @Test

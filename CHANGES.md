@@ -4,6 +4,19 @@ The design record is ARCHITECTURE.md (one section per decision, with the alterna
 This file says what changed, why, where things stand and how to build, so any Claude session
 (Claude Code, Claude desktop or Claude Duet) can take over.
 
+## 2026-12-30: Manage Everything 1.22, the Decisions tab (ARCHITECTURE §2.105)
+
+Made in Claude Code, at Zeeshan's request ("Start with journal plus structured options, in Think mode").
+- A Decisions tab in Think mode, after Ideas: question, context, easy-to-undo switch, options with for and
+  against, an optional weighted matrix, WRAP prompts, why, expected, confidence, pre-mortem and review date.
+- Decide freezes the record; afterwards Review (what happened, good decision?, lessons), dated notes,
+  "+ Task to act on it", and Revisit (a new decision that supersedes this one once decided).
+- Database 23; backups, the bin and search include decisions; the website and desktop pages don't yet.
+- Tests: `DecisionRepositoryTest`, `DecisionScreenTest` (the page in Robolectric, with pictures when
+  `app/build/decision-shots` exists), a backup round trip, tab order. 393 tests pass.
+- Not decided with Zeeshan yet, so the suggested defaults were used: a decided record is frozen, and the
+  review date sends a reminder.
+
 ## 2026-12-30: Manage Everything 1.21, desktop access step (c) (ARCHITECTURE §2.103)
 
 Made in Claude Code, at Zeeshan's request ("Go ahead with desktop step (c)", and for the map, "Reuse the website viewer").

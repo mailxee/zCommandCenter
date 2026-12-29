@@ -142,7 +142,8 @@ class DesktopApi(
 
     private suspend fun state(): JSONObject {
         val hidden = c.tabOrderRepository.hidden.first()
-        val tabs = c.tabOrderRepository.order.first().filter { it !in hidden }
+        // Decisions come to the desktop in a later build; until then they are edited on the phone.
+        val tabs = c.tabOrderRepository.order.first().filter { it !in hidden && it != ItemType.DECISION }
         return JSONObject()
             .put("version", version())
             .put("tabs", JSONArray().apply { tabs.forEach { put(JSONObject().put("type", it.name).put("label", it.tabLabel).put("singular", it.singular)) } })
@@ -208,6 +209,7 @@ class DesktopApi(
                 card(ItemRef(type, i.id), i.sortOrder, i.createdAt) { put("parentId", i.parentId); put("kind", i.kind.name); put("starred", i.starredAt != null) }
             }
             ItemType.CHAPTER -> throw Invalid("Chapters are listed with their book", 404)
+            ItemType.DECISION -> throw Invalid(PHONE_ONLY, 404)
         }
         val extra = JSONObject().put("items", items)
         if (type == ItemType.BLOCK) {
@@ -276,6 +278,7 @@ class DesktopApi(
         val id = ref.id
         val o = JSONObject()
         when (ref.type) {
+            ItemType.DECISION -> throw Invalid(PHONE_ONLY, 404)
             ItemType.TASK -> {
                 val t = if (id == 0L) TaskEntity(title = "") else c.taskRepository.get(id) ?: return null
                 o.put("title", t.title).put("description", t.description).put("dueDate", t.dueDate?.toString()).put("priority", t.priority.name)
@@ -340,6 +343,7 @@ class DesktopApi(
         val id = ref.id
         var warning: String? = null
         val saved: Long = when (ref.type) {
+            ItemType.DECISION -> throw Invalid(PHONE_ONLY, 404)
             ItemType.TASK -> {
                 val stored = if (id == 0L) TaskEntity(title = "") else c.taskRepository.get(id) ?: gone()
                 val title = f.text("title").ifBlank { throw Invalid("A title is required") }
@@ -460,6 +464,7 @@ class DesktopApi(
             ItemType.BLOCK -> c.blockRepository.delete(ref.id)
             ItemType.PERSON -> c.personRepository.delete(ref.id)
             ItemType.IDEA -> c.ideaRepository.delete(ref.id)
+            ItemType.DECISION -> c.decisionRepository.delete(ref.id)
             ItemType.CHAPTER -> c.bookRepository.deleteChapter(ref.id)
         }
         return JSONObject().put("ok", true)
@@ -661,6 +666,7 @@ class DesktopApi(
         if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
 
     companion object {
+        const val PHONE_ONLY = "Decisions are edited on the phone for now."
         const val COOKIE = "me_desktop"
         private const val DAY = 24 * 60
         private const val CSP = "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"

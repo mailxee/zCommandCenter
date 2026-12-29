@@ -14,7 +14,7 @@ class TabModesTest {
             modes.tabs(TabOrder.default, AppMode.DO),
         )
         assertEquals(
-            listOf(ItemType.IDEA, ItemType.NOTE, ItemType.BOOK, ItemType.QUOTE, ItemType.PERSON),
+            listOf(ItemType.IDEA, ItemType.DECISION, ItemType.NOTE, ItemType.BOOK, ItemType.QUOTE, ItemType.PERSON),
             modes.tabs(TabOrder.default, AppMode.THINK),
         )
         assertEquals(TabMode.THINK, modes.of(ItemType.CHAPTER))

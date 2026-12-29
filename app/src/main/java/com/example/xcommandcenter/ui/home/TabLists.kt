@@ -31,6 +31,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -76,6 +78,7 @@ import com.example.xcommandcenter.ui.common.HabitTodayButton
 import com.example.xcommandcenter.ui.common.ItemCard
 import com.example.xcommandcenter.ui.common.bookCardText
 import com.example.xcommandcenter.ui.common.habitCardText
+import com.example.xcommandcenter.ui.common.decisionCardText
 import com.example.xcommandcenter.ui.common.noteCardText
 import com.example.xcommandcenter.ui.common.planCardText
 import com.example.xcommandcenter.ui.common.quoteCardText
@@ -920,6 +923,72 @@ private fun TaskSortMenu(sort: TaskSort, onSort: (TaskSort) -> Unit) {
                     text = { Text(option.label) },
                     leadingIcon = if (option == sort) ({ Icon(androidx.compose.ui.res.painterResource(com.example.xcommandcenter.R.drawable.ic_check), contentDescription = "Chosen") }) else null,
                     onClick = { open = false; onSort(option) },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The Decisions tab (§2.105): open decisions and those waiting for their review, with chips for
+ * the history (reviewed and superseded) and everything.
+ */
+@Composable
+fun DecisionsTab(viewModel: HomeViewModel, onOpen: (ItemRef) -> Unit, controls: Boolean) {
+    val all by viewModel.decisions.collectAsStateWithLifecycle()
+    val options by viewModel.decisionOptions.collectAsStateWithLifecycle()
+    val shown by viewModel.decisionShown.collectAsStateWithLifecycle()
+    val links by viewModel.linksByOwner.collectAsStateWithLifecycle()
+    val tagFilter by viewModel.tagFilter.collectAsStateWithLifecycle()
+    val reorder by viewModel.reorderMode.collectAsStateWithLifecycle()
+    val today = java.time.LocalDate.now()
+    val decisions = all.filter { shown.shows(it, today) }
+    val view = viewModel.priorityView(ItemType.DECISION)
+    val movable = reorder && view.sort == PrioritySort.CUSTOM && shown == DecisionShown.ALL
+    val drag = rememberDragOrder(decisions, key = { it.id })
+    val rows = drag.rows
+    ItemList(
+        ItemType.DECISION,
+        empty = decisions.isEmpty() && all.isEmpty(),
+        emptyText = "No decisions yet. Add one when you have a choice to make.",
+        filtered = viewModel.filtering(tagFilter) || view.filtered,
+        controls = controls, state = drag.listState,
+    ) {
+        if (controls) priorityControls(ItemType.DECISION, view, viewModel)
+        item(key = "decision-chips") {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DecisionShown.entries.forEach { choice ->
+                    val count = all.count { choice.shows(it, today) }
+                    FilterChip(
+                        selected = shown == choice,
+                        onClick = { viewModel.decisionShown.value = choice },
+                        label = { Text(if (choice == DecisionShown.TO_REVIEW || choice == DecisionShown.OPEN) "${choice.label} ($count)" else choice.label) },
+                    )
+                }
+            }
+        }
+        if (decisions.isEmpty()) item(key = "decision-none") {
+            Text(
+                "None here.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 12.dp),
+            )
+        }
+        itemsIndexed(rows, key = { _, d -> d.id }) { index, decision ->
+            val ref = ItemRef(ItemType.DECISION, decision.id)
+            ReorderableItem(drag.state, key = decision.id, enabled = movable) {
+                ItemCard(
+                    ItemType.DECISION,
+                    text = decisionCardText(decision, options[decision.id], today),
+                    links = links[ref].orEmpty(),
+                    tags = tagFilter.tagsOf(ref),
+                    onLongClick = { viewModel.showNetwork(ref) },
+                    reminder = viewModel.reminderOf(ref),
+                    onClick = { onOpen(ref) },
+                    trailing = dragHandleIf(movable, index, rows.size, { viewModel.move(ItemType.DECISION, decision.id, it) }) {
+                        viewModel.reorder(ItemType.DECISION, drag.rows.map { it.id })
+                    },
                 )
             }
         }

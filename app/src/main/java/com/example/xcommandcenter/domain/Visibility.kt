@@ -36,12 +36,15 @@ object VisibilityRules {
     /** The widest level an item of [type] may have. */
     fun cap(type: ItemType): Visibility = when (type) {
         ItemType.TASK, ItemType.HABIT, ItemType.PLAN, ItemType.BLOCK -> Visibility.ME
+        // Decisions stay on the phone until the website shows them (§2.105).
+        ItemType.DECISION -> Visibility.PHONE
         else -> Visibility.PUBLIC
     }
 
     /** The level of an item of [type] that has none of its own and no parent to follow. */
     fun default(type: ItemType): Visibility = when (type) {
         ItemType.PERSON, ItemType.BOOK, ItemType.QUOTE, ItemType.CHAPTER -> Visibility.PUBLIC
+        ItemType.DECISION -> Visibility.PHONE
         else -> Visibility.ME
     }
 

@@ -408,6 +408,7 @@ fun HomeScreen(
                         ItemType.QUOTE -> QuotesTab(viewModel, open, showFilters)
                         ItemType.PERSON -> PeopleTab(viewModel, open, showFilters)
                         ItemType.IDEA -> IdeasTab(viewModel, open, showFilters)
+                        ItemType.DECISION -> DecisionsTab(viewModel, open, showFilters)
                         ItemType.BLOCK -> ScheduleTab(viewModel, open, onCreateBlock)
                         ItemType.CHAPTER -> Unit // Not a tab.
                     }

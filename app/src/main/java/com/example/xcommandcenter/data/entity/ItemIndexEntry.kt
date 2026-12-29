@@ -28,6 +28,28 @@ const val ITEM_INDEX_QUERY = """
             CASE kind WHEN 'VISION' THEN 'Vision' WHEN 'BELIEF' THEN 'Belief' WHEN 'PRINCIPLE' THEN 'Principle'
                 WHEN 'QUESTION' THEN 'Question' ELSE 'Idea' END
             FROM ideas
+        UNION ALL SELECT 'DECISION', id, question,
+            CASE status WHEN 'OPEN' THEN 'Open' WHEN 'DECIDED' THEN 'Decided' WHEN 'REVIEWED' THEN 'Reviewed' ELSE 'Superseded' END
+            FROM decisions
+    """
+
+/** The view as version 16 made it, before decisions, for that migration (later ones make it again from Room's own text). */
+const val ITEM_INDEX_QUERY_16 = """
+        SELECT 'TASK' AS type, id, title, NULL AS subtitle FROM tasks
+        UNION ALL SELECT 'HABIT', id, name, NULL FROM habits
+        UNION ALL SELECT 'PLAN', id, title, NULL FROM plans
+        UNION ALL SELECT 'NOTE', id,
+            CASE WHEN TRIM(title) <> '' THEN title ELSE REPLACE(SUBSTR(body, 1, 80), CHAR(10), ' ') END,
+            NULL FROM notes
+        UNION ALL SELECT 'BOOK', id, title, NULLIF(author, '') FROM books
+        UNION ALL SELECT 'CHAPTER', c.id, c.title, b.title FROM chapters c JOIN books b ON b.id = c.bookId
+        UNION ALL SELECT 'QUOTE', id, text, NULLIF(author, '') FROM quotes
+        UNION ALL SELECT 'BLOCK', b.id, b.title, s.name FROM blocks b LEFT JOIN schedules s ON s.id = b.scheduleId
+        UNION ALL SELECT 'PERSON', id, name, NULL FROM people
+        UNION ALL SELECT 'IDEA', id, title,
+            CASE kind WHEN 'VISION' THEN 'Vision' WHEN 'BELIEF' THEN 'Belief' WHEN 'PRINCIPLE' THEN 'Principle'
+                WHEN 'QUESTION' THEN 'Question' ELSE 'Idea' END
+            FROM ideas
     """
 
 /** See [ITEM_INDEX_QUERY]. */

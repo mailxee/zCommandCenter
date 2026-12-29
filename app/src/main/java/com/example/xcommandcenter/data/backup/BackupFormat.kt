@@ -4,6 +4,13 @@ import com.example.xcommandcenter.data.db.AppDatabase.Companion.FIRST_SCHEDULE
 import com.example.xcommandcenter.data.entity.BlockEntity
 import com.example.xcommandcenter.data.entity.BookEntity
 import com.example.xcommandcenter.data.entity.ChapterEntity
+import com.example.xcommandcenter.data.entity.DecisionCriterionEntity
+import com.example.xcommandcenter.data.entity.DecisionEntity
+import com.example.xcommandcenter.data.entity.DecisionNoteEntity
+import com.example.xcommandcenter.data.entity.DecisionOptionEntity
+import com.example.xcommandcenter.data.entity.DecisionScoreEntity
+import com.example.xcommandcenter.domain.DecisionStatus
+import com.example.xcommandcenter.domain.DecisionVerdict
 import com.example.xcommandcenter.data.entity.ChecklistItemEntity
 import com.example.xcommandcenter.data.entity.GlossaryEntity
 import com.example.xcommandcenter.data.entity.HabitEntity
@@ -80,9 +87,21 @@ data class BackupData(
     val images: List<ImageEntity>? = null,
     /** The website levels chosen on purpose (§2.101); null when a workbook has no Levels sheet, so the ones there are kept. */
     val levels: List<ItemLevelEntity>? = null,
+    /** Decisions with their parts (§2.105); null when a workbook has no Decisions sheet, so the ones there are kept. */
+    val decisions: DecisionBackup? = null,
 ) {
-    val itemCount: Int get() = tasks.size + habits.size + plans.size + notes.size + books.size + quotes.size + blocks.size + people.size + ideas.size
+    val itemCount: Int get() = tasks.size + habits.size + plans.size + notes.size + books.size + quotes.size + blocks.size + people.size + ideas.size +
+        (decisions?.decisions?.size ?: 0)
 }
+
+/** The Decisions tab's rows: decisions, their options, criteria, scores and notes. */
+data class DecisionBackup(
+    val decisions: List<DecisionEntity> = emptyList(),
+    val options: List<DecisionOptionEntity> = emptyList(),
+    val criteria: List<DecisionCriterionEntity> = emptyList(),
+    val scores: List<DecisionScoreEntity> = emptyList(),
+    val notes: List<DecisionNoteEntity> = emptyList(),
+)
 
 /** A problem that stops an import; [message] says where, in words the user can act on. */
 class ImportException(message: String) : Exception(message)
@@ -113,6 +132,10 @@ object BackupFormat {
     const val GLOSSARY = "Glossary"
     const val SETTINGS = "Settings"
     const val SCHEDULES = "Schedules"
+    const val DECISION_OPTIONS = "Decision options"
+    const val DECISION_CRITERIA = "Decision criteria"
+    const val DECISION_SCORES = "Decision scores"
+    const val DECISION_NOTES = "Decision notes"
 
     private val dateTime = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
     /** For moments other apps may correlate with (a task completed, a habit marked), to the second. */
@@ -210,6 +233,24 @@ object BackupFormat {
                 listOf(listOf("ID", "Name", "Bio", "Created", "Order", "Priority")) +
                     data.people.map { listOf(it.id.toString(), it.name, it.bio, time(it.createdAt), it.sortOrder.toString(), it.priority.label) },
             ),
+            // Only with decisions read from the app: a workbook made without them stays as before.
+            ItemType.DECISION to data.decisions?.let { decisions -> Sheet(
+                ItemType.DECISION.tabLabel,
+                listOf(
+                    listOf(
+                        "ID", "Question", "Context", "Easy to undo", "Status", "Chosen option", "Why", "Expected", "Confidence", "Pre-mortem",
+                        "Review on", "Decided at", "Outcome", "Verdict", "Lessons", "Reviewed at", "Revisits ID", "Created", "Order", "Priority",
+                    ),
+                ) + decisions.decisions.map {
+                    listOf(
+                        it.id.toString(), it.question, it.context, bool(it.reversible), it.status.label,
+                        if (it.chosen >= 0) (it.chosen + 1).toString() else "", it.reasons, it.expected, it.confidence?.toString().orEmpty(),
+                        it.premortem, it.reviewOn?.toString().orEmpty(), moment(it.decidedAt), it.outcome,
+                        if (it.verdict == DecisionVerdict.NONE) "" else it.verdict.label, it.lessons, moment(it.reviewedAt),
+                        it.revisits?.toString().orEmpty(), time(it.createdAt), it.sortOrder.toString(), it.priority.label,
+                    )
+                },
+            ) },
             ItemType.IDEA to Sheet(
                 ItemType.IDEA.tabLabel,
                 listOf(listOf("ID", "Idea", "Kind", "Explanation", "Parent ID", "Created", "Order", "Priority", "Starred")) +
@@ -360,7 +401,39 @@ object BackupFormat {
                     )
                 },
         )
-        return tabOrder.mapNotNull { tabSheets[it] } + listOf(checklists, noteLists, ideaLists, profiles, personItems, chapters, history, links, linkLabels, tags, images, levels, reminders, settings, schedules, glossary)
+        val decisionSheets = data.decisions?.let { d ->
+            fun name(id: Long) = title(ItemRef(ItemType.DECISION, id))
+            listOf(
+                Sheet(
+                    DECISION_OPTIONS,
+                    listOf(listOf("Decision ID", "Decision", "Position", "Option", "For", "Against")) +
+                        d.options.sortedWith(compareBy({ it.decisionId }, { it.position })).map {
+                            listOf(it.decisionId.toString(), name(it.decisionId), (it.position + 1).toString(), it.title, it.pros, it.cons)
+                        },
+                ),
+                Sheet(
+                    DECISION_CRITERIA,
+                    listOf(listOf("Decision ID", "Decision", "Position", "Criterion", "Weight")) +
+                        d.criteria.sortedWith(compareBy({ it.decisionId }, { it.position })).map {
+                            listOf(it.decisionId.toString(), name(it.decisionId), (it.position + 1).toString(), it.title, it.weight.toString())
+                        },
+                ),
+                Sheet(
+                    DECISION_SCORES,
+                    listOf(listOf("Decision ID", "Decision", "Option", "Criterion", "Score")) +
+                        d.scores.sortedWith(compareBy({ it.decisionId }, { it.option }, { it.criterion })).map {
+                            listOf(it.decisionId.toString(), name(it.decisionId), (it.option + 1).toString(), (it.criterion + 1).toString(), it.score.toString())
+                        },
+                ),
+                Sheet(
+                    DECISION_NOTES,
+                    listOf(listOf("Decision ID", "Decision", "At", "Note")) +
+                        d.notes.sortedWith(compareBy({ it.decisionId }, { it.at })).map { listOf(it.decisionId.toString(), name(it.decisionId), moment(it.at), it.text) },
+                ),
+            )
+        }.orEmpty()
+        return tabOrder.mapNotNull { tabSheets[it] } + listOf(checklists, noteLists, ideaLists, profiles, personItems) + decisionSheets +
+            listOf(chapters, history, links, linkLabels, tags, images, levels, reminders, settings, schedules, glossary)
     }
 
     private fun titlesByRef(data: BackupData): Map<ItemRef, String> = buildMap {
@@ -374,6 +447,7 @@ object BackupFormat {
         data.blocks.forEach { put(ItemRef(ItemType.BLOCK, it.id), it.title) }
         data.people.forEach { put(ItemRef(ItemType.PERSON, it.id), it.name) }
         data.ideas.forEach { put(ItemRef(ItemType.IDEA, it.id), it.title) }
+        data.decisions?.decisions?.forEach { put(ItemRef(ItemType.DECISION, it.id), it.question) }
     }
 
     /** A minute of the day as "HH:mm"; the end of the day, 1440, as "24:00". */
@@ -558,6 +632,48 @@ object BackupFormat {
             group.sortedBy { it.position }.mapIndexed { i, item -> item.copy(position = i) }
         }
 
+        // Decisions came last: without their sheet, the app keeps the ones it has.
+        val decisions = sheet(ItemType.DECISION.tabLabel, false)?.let { table ->
+            val rows = table.items("Question") { r ->
+                DecisionEntity(
+                    id = r.id(), question = r.required("Question"), context = r.text("Context"),
+                    reversible = r.text("Easy to undo").isEmpty() || r.bool("Easy to undo"),
+                    status = r.enum("Status", DecisionStatus.entries) { it.label } ?: DecisionStatus.OPEN,
+                    chosen = r.int("Chosen option", 0, 0..10_000) - 1,
+                    reasons = r.text("Why"), expected = r.text("Expected"),
+                    confidence = r.long("Confidence")?.toInt()?.coerceIn(0, 100), premortem = r.text("Pre-mortem"),
+                    reviewOn = r.date("Review on"), decidedAt = r.dateTime("Decided at"), outcome = r.text("Outcome"),
+                    verdict = r.enum("Verdict", DecisionVerdict.entries) { it.label } ?: DecisionVerdict.NONE,
+                    lessons = r.text("Lessons"), reviewedAt = r.dateTime("Reviewed at"), revisits = r.long("Revisits ID"),
+                    createdAt = r.dateTime("Created") ?: now, sortOrder = r.order(), priority = r.priority(),
+                )
+            }.withIds(ItemType.DECISION.tabLabel) { d, id -> d.copy(id = id) }
+            val ids = rows.map { it.id }.toSet()
+            fun owner(r: Row): Long? = (r.long("Decision ID") ?: r.fail("Decision ID is required")).takeIf { it in ids }.also { if (it == null) skipped++ }
+            val options = sheet(DECISION_OPTIONS, false)?.rows("Option").orEmpty().mapNotNull { r ->
+                DecisionOptionEntity(
+                    decisionId = owner(r) ?: return@mapNotNull null, position = r.int("Position", 1, 1..100_000) - 1,
+                    title = r.required("Option"), pros = r.text("For"), cons = r.text("Against"),
+                )
+            }.groupBy { it.decisionId }.values.flatMap { g -> g.sortedBy { it.position }.mapIndexed { i, o -> o.copy(position = i) } }
+            val criteria = sheet(DECISION_CRITERIA, false)?.rows("Criterion").orEmpty().mapNotNull { r ->
+                DecisionCriterionEntity(
+                    decisionId = owner(r) ?: return@mapNotNull null, position = r.int("Position", 1, 1..100_000) - 1,
+                    title = r.required("Criterion"), weight = r.int("Weight", 3, 1..5),
+                )
+            }.groupBy { it.decisionId }.values.flatMap { g -> g.sortedBy { it.position }.mapIndexed { i, c -> c.copy(position = i) } }
+            val scores = sheet(DECISION_SCORES, false)?.rows("Score").orEmpty().mapNotNull { r ->
+                DecisionScoreEntity(
+                    decisionId = owner(r) ?: return@mapNotNull null, option = r.int("Option", 1, 1..100_000) - 1,
+                    criterion = r.int("Criterion", 1, 1..100_000) - 1, score = r.int("Score", 3, 1..5),
+                )
+            }.distinctBy { Triple(it.decisionId, it.option, it.criterion) }
+            val notes = sheet(DECISION_NOTES, false)?.rows("Note").orEmpty().mapNotNull { r ->
+                DecisionNoteEntity(decisionId = owner(r) ?: return@mapNotNull null, at = r.dateTime("At") ?: now, text = r.required("Note"))
+            }
+            DecisionBackup(rows, options, criteria, scores, notes)
+        }
+
         val habitIds = habits.map { it.id }.toSet()
         val marks = sheet(HABIT_HISTORY, false)?.rows("Date").orEmpty().mapNotNull { r ->
             val habitId = r.long("Habit ID") ?: r.fail("Habit ID is required")
@@ -576,6 +692,7 @@ object BackupFormat {
             blocks.forEach { add(ItemRef(ItemType.BLOCK, it.id)) }
             people.forEach { add(ItemRef(ItemType.PERSON, it.id)) }
             ideas.forEach { add(ItemRef(ItemType.IDEA, it.id)) }
+            decisions?.decisions?.forEach { add(ItemRef(ItemType.DECISION, it.id)) }
         }
 
         // Labels came later: without their sheet, links come in plain and the app keeps its labels.
@@ -680,7 +797,7 @@ object BackupFormat {
             // Tabs left out keep the default order after the listed ones, and their default style.
             val listed = rows.sortedBy { it.second }.map { it.first }
             BackupSettings(
-                tabOrder = TabOrder.parse(TabOrder.serialize(listed)),
+                tabOrder = listed + TabOrder.default.filterNot { it in listed },
                 styles = ItemType.tabs.associateWith { tab -> rows.firstOrNull { it.first == tab }?.third ?: ItemStyle.default(tab) },
                 tabModes = modesRead.takeIf { it.isNotEmpty() }?.let(::TabModes),
                 hiddenTabs = hiddenRead?.takeIf { hidden -> ItemType.tabs.any { it !in hidden } },
@@ -691,7 +808,7 @@ object BackupFormat {
             BackupData(
                 tasks, habits, marks, plans, notes, books, chapters, quotes, links, tagIds.values.toList(), itemTags, checklistItems,
                 noteListItems, reminders, blocks, schedules, people, personProfiles, personItems, ideas, linkLabels, glossary, ideaListItems,
-                images, levels,
+                images, levels, decisions,
             ),
             skipped,
             settings,

@@ -12,6 +12,12 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
 import com.example.xcommandcenter.data.backup.BackupData
+import com.example.xcommandcenter.data.backup.DecisionBackup
+import com.example.xcommandcenter.data.entity.DecisionCriterionEntity
+import com.example.xcommandcenter.data.entity.DecisionEntity
+import com.example.xcommandcenter.data.entity.DecisionNoteEntity
+import com.example.xcommandcenter.data.entity.DecisionOptionEntity
+import com.example.xcommandcenter.data.entity.DecisionScoreEntity
 import com.example.xcommandcenter.data.backup.IdeaNetwork
 import com.example.xcommandcenter.domain.ItemRef
 import com.example.xcommandcenter.domain.ItemType
@@ -67,12 +73,28 @@ interface BackupDao {
     @Insert suspend fun insertGlossary(rows: List<GlossaryEntity>)
     @Query("DELETE FROM glossary") suspend fun deleteGlossary()
 
+    @Query("SELECT * FROM decisions ORDER BY id") suspend fun decisions(): List<DecisionEntity>
+    @Query("SELECT * FROM decision_options ORDER BY decisionId, position") suspend fun decisionOptions(): List<DecisionOptionEntity>
+    @Query("SELECT * FROM decision_criteria ORDER BY decisionId, position") suspend fun decisionCriteria(): List<DecisionCriterionEntity>
+    @Query("SELECT * FROM decision_scores ORDER BY decisionId, option, criterion") suspend fun decisionScores(): List<DecisionScoreEntity>
+    @Query("SELECT * FROM decision_notes ORDER BY decisionId, at") suspend fun decisionNotes(): List<DecisionNoteEntity>
+    @Insert suspend fun insertDecisions(rows: List<DecisionEntity>)
+    @Insert suspend fun insertDecisionOptions(rows: List<DecisionOptionEntity>)
+    @Insert suspend fun insertDecisionCriteria(rows: List<DecisionCriterionEntity>)
+    @Insert suspend fun insertDecisionScores(rows: List<DecisionScoreEntity>)
+    @Insert suspend fun insertDecisionNotes(rows: List<DecisionNoteEntity>)
+    /** Their options, criteria, scores and notes go with them (ON DELETE CASCADE). */
+    @Query("DELETE FROM decisions") suspend fun deleteDecisions()
+
+    suspend fun decisionBackup(): DecisionBackup =
+        DecisionBackup(decisions(), decisionOptions(), decisionCriteria(), decisionScores(), decisionNotes())
+
     /** A consistent snapshot: all tables read inside one transaction. */
     @Transaction
     suspend fun snapshot(): BackupData = BackupData(
         tasks(), habits(), habitMarks(), plans(), notes(), books(), chapters(), quotes(), links(), tags(), itemTags(), checklistItems(), noteListItems(),
         reminders(), blocks(), schedules(), people(), personProfiles(), personItems(), ideas(), linkLabels(), glossary(), ideaListItems(),
-        images(), itemLevels(),
+        images(), itemLevels(), decisionBackup(),
     )
 
     @Insert suspend fun insertTasks(rows: List<TaskEntity>)
@@ -135,6 +157,7 @@ interface BackupDao {
 
     @Transaction
     suspend fun deleteAll() {
+        deleteDecisions()
         deleteImages()
         // Levels name items by id, which new data reuses for other items.
         deleteItemLevels()
@@ -190,6 +213,8 @@ interface BackupDao {
         val keptImages = if (data.images == null) images() else null
         // Likewise a workbook without a Levels sheet (from before 1.19) keeps the levels chosen.
         val keptLevels = if (data.levels == null) itemLevels() else null
+        // And one without a Decisions sheet (from before 1.22) keeps the decisions, though not their links.
+        val decisions = data.decisions ?: decisionBackup()
         deleteAll()
         insertTasks(data.tasks)
         insertChecklistItems(data.checklistItems)
@@ -208,6 +233,11 @@ interface BackupDao {
         insertPersonItems(data.personItems)
         insertIdeas(data.ideas)
         insertIdeaListItems(data.ideaListItems)
+        insertDecisions(decisions.decisions)
+        insertDecisionOptions(decisions.options.map { it.copy(id = 0) })
+        insertDecisionCriteria(decisions.criteria.map { it.copy(id = 0) })
+        insertDecisionScores(decisions.scores)
+        insertDecisionNotes(decisions.notes.map { it.copy(id = 0) })
         // Labels are kept like settings unless the data brings its own (an older workbook has none).
         if (data.linkLabels.isNotEmpty()) {
             deleteLinkLabels()
@@ -236,6 +266,7 @@ interface BackupDao {
             data.chapters.forEach { add(ItemRef(ItemType.CHAPTER, it.id)) }
             data.quotes.forEach { add(ItemRef(ItemType.QUOTE, it.id)) }
             data.blocks.forEach { add(ItemRef(ItemType.BLOCK, it.id)) }
+            decisions.decisions.forEach { add(ItemRef(ItemType.DECISION, it.id)) }
             addAll(owners)
         }
         insertItemLevels((data.levels ?: keptLevels.orEmpty()).filter { ItemRef(it.itemType, it.itemId) in items })

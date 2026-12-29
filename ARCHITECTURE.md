@@ -2168,6 +2168,38 @@ The UI never updates itself optimistically: the database is the single source of
 same path keeps any other open screen in sync, such as the habit's detail screen, which observes
 `observeMarks(habitId)`.
 
+
+### 2.105 Decisions
+
+A Think tab (Zeeshan, 29 Dec 2026: "journal plus structured options, in Think mode"), drawn from
+the decision journal, decision records (ADRs), WRAP (Heath brothers), the weighted matrix, the
+pre-mortem (Klein) and one-way/two-way doors.
+
+- **Data** (DB 23): `decisions` (question, context, reversible, status, chosen option position,
+  why, expected, confidence, pre-mortem, review date, decided at, outcome, verdict, lessons,
+  reviewed at, `revisits`), with `decision_options` (title, for, against), `decision_criteria`
+  (weight 1–5), `decision_scores` (option × criterion positions, 1–5) and `decision_notes`.
+  Parts are replaced as a whole on save, by position, like a person's lists.
+- **Open → Decided → Reviewed; Superseded.** Deciding freezes what was thought then: the page shows
+  it as text, and only the review date, the review, notes, priority, reminders, tags and links
+  change. Changing one's mind is **Revisit**: a new open decision copying the question, context,
+  options, criteria and scores, with `revisits` pointing back; when it is decided the old one
+  becomes Superseded. Both pages show the chain. Chosen over editable records, which lose why a
+  decision was made at the time (rejected: a version history of edits, more to build and to read).
+- **Weighing:** the matrix total is Σ weight × score over Σ weight × 5, shown as a percentage with
+  the single highest marked; it informs, it doesn't choose. Two options prompt "is there a third?";
+  the WRAP prompts are shown while open (two of them for an easy-to-undo decision).
+- **Review date:** deciding adds a reminder at 9:00 that day; moving the date moves it; marking it
+  reviewed removes it. Cards show "Review due" and the tab's chips (Current, Open, To review,
+  History, All) find them.
+- **Links** use the existing labels (an idea "supports" it, a book is its "source", it "leads to"
+  a task: "+ Task to act on it" makes one linked).
+- **Elsewhere:** a new tab missing from a stored order goes after its neighbour in the default order
+  (Decisions after Ideas). Backups have the Decisions, Decision options/criteria/scores/notes
+  sheets; a workbook without them keeps the decisions there are (not their links). The bin keeps
+  all their rows. The website never gets them (`VisibilityRules` caps them at Phone only, and the
+  page has no Website section). The desktop pages leave them out until a later build.
+
 ---
 
 ## 4. Files
